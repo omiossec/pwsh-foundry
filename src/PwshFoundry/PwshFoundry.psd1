@@ -74,6 +74,8 @@ FunctionsToExport = @(
     'Get-FoundryVersion',
     'Get-FoundryModelCache',
     'Get-FoundryModelList',
+    'Get-FoundryResponse',
+    'Get-FoundryResponseInputItem',
     'Get-FoundryStatus',
     'Deploy-FoundryModel',
     'Invoke-FoundryDecision',
@@ -83,7 +85,9 @@ FunctionsToExport = @(
     'New-FoundryChatContext',
     'New-FoundryEmbedding',
     'New-FoundryMessage',
+    'New-FoundryResponse',
     'New-FoundryTool',
+    'Remove-FoundryResponse',
     'Save-FoundryModel',
     'Start-FoundryWebServer',
     'Stop-FoundryWebServer'

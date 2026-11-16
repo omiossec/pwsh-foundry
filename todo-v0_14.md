@@ -180,6 +180,17 @@ Response: the release notes mention `prob` per candidate (not verified).
   `{"model","state":{...},"questions":{"<id>":{"type":"noul","instructions":"..."},`
   `"<id>":{"type":"choice","criteria":{...}},"<id>":{"type":"score","criteria":[...]}},"temperature":1.0}`
 
+### Responses API, tested live (qwen3-0.6b)
+
+- Create, `previous_response_id` chaining, list (`limit`/`after`/`has_more`), get, input_items and delete all work.
+  Deleting a response also deletes the responses chained after it.
+- `output_text` starts with a newline (trimmed by the module). Reasoning models put their thinking in
+  `reasoning` output items and can use up `max_output_tokens` before answering, giving `status: incomplete`.
+- `text.format` = `json_schema` works. A forced flat function tool returns a `function_call` item
+  (`call_id`, `name`, `arguments` string), and `function_call_output` items are accepted in the follow-up.
+- After a tool result, `tool_choice: auto` makes qwen3-0.6b call the tool again; `tool_choice: none`
+  makes it answer.
+
 ## 6. Open questions
 
 - Exact JSON keys and response shapes for `/v1/systemone` and `/v1/rank`. Get them from the `.cc` that implements
@@ -216,13 +227,18 @@ Response: the release notes mention `prob` per candidate (not verified).
 - [ ] `Get-FoundryModelList`: add `task`
 - [ ] `New-FoundryEmbedding`: check `usage`
 - [ ] Decide whether to bump the SDK pin from 1.2.0 to 2.4.x
-- [ ] `FoundryTool`: add a flat Responses-shape serializer
+- [x] `FoundryTool`: add a flat Responses-shape serializer (`ToResponsesRequestObject()`; the nested shape is silently ignored by `/v1/responses`)
 - [x] New `Invoke-FoundryDecision` (19 unit tests; live call reaches the service and surfaces the task bug)
 - [ ] `Invoke-FoundryDecision`: project `answers` into per-question objects once the response shape is known
 - [x] New `Invoke-FoundryRank` (16 unit tests; live call reaches the service and surfaces the task bug)
 - [ ] `Invoke-FoundryRank`: project the result into per-candidate objects sorted by score once the response shape is known
-- [ ] New `New-FoundryResponse`
-- [ ] New `Get-FoundryResponse`, `Get-FoundryResponseInputItem`, `Remove-FoundryResponse`
+- [x] New `New-FoundryResponse` (prompt or raw items, pipeline chaining, `-Store`, JSON schema / Lark grammar, tool loop, `-WhatIf`; tested live with qwen3-0.6b)
+- [x] New `Get-FoundryResponse` (by id, list, `-All` pagination), `Get-FoundryResponseInputItem`, `Remove-FoundryResponse` (`ShouldProcess`; deletes chained responses)
+- [x] Private `ConvertTo-FoundryResponseObject` (`PwshFoundry.Response`: Id, Status, Text, Reasoning, ToolCalls, Usage, ...)
+- [ ] Add a configurable request timeout to `Invoke-FoundryApiRequest` (fixed at 120 s; phi-4-mini Responses calls timed out, and the server keeps generating after the client gives up, holding GPU memory)
+- [ ] `New-FoundryChat` tool loop: apply the same repeat detection and `tool_choice: none` on follow-ups (on Responses, small models repeat the call under `auto`; `none` makes them answer)
+- [ ] Fix the `PSUseShouldProcessForStateChangingFunctions` warning on `New-FoundryChat`, `New-FoundryEmbedding`, `New-FoundryAudioTranscription` (pre-existing)
+- [ ] Fix the 74 pre-existing unit test failures (`New-FoundryChat` 37, `Get-FoundryModelList` 16, `Get-FoundryServicePort` 9, `Get-FoundryModelCache` 6, others); several tests reach the real CLI because `Get-FoundryVersion` is not mocked
 - [ ] New `Get-FoundryModel` (`/v1/models/{name}`)
 - [ ] Pester unit tests for every new or changed function (mock `Invoke-FoundryApiRequest`)
 - [ ] Integration tests for kev / rank / responses (`-Tag Integration`)
