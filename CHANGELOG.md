@@ -9,6 +9,8 @@ published to the PowerShell Gallery. See [doc/PUBLISHING.md](doc/PUBLISHING.md).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
 ### Changed
 
 - **Breaking:** the module is renamed from `PwshFoundry` to `PwshLocalFoundry`. Cmdlet names do not change.
@@ -33,5 +35,6 @@ published to the PowerShell Gallery. See [doc/PUBLISHING.md](doc/PUBLISHING.md).
 
 Tagged before PowerShell Gallery publishing was set up.
 
-[Unreleased]: https://github.com/omiossec/pwsh-foundry/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/omiossec/pwsh-foundry/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/omiossec/pwsh-foundry/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/omiossec/pwsh-foundry/releases/tag/v0.2.1
