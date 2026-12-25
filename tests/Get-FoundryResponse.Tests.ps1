@@ -44,7 +44,8 @@ Describe 'Get-FoundryResponse' {
                 if ($PathParameters.id -eq 'missing') { throw 'HTTP 404 - response_not_found' }
                 New-MockStoredResponse -Id $PathParameters.id
             }
-            $out = Get-FoundryResponse -Id 'missing', 'resp_ok' 2>&1
+            # Explicit: GitHub Actions sets a global ErrorActionPreference of 'stop'.
+            $out = Get-FoundryResponse -Id 'missing', 'resp_ok' -ErrorAction Continue 2>&1
             $result = $out | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }
             $errs = @($out | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
             $result.Id | Should -Be 'resp_ok'
@@ -139,7 +140,8 @@ Describe 'Get-FoundryResponseInputItem' {
 
     It 'writes a non-terminating error for a missing response' {
         Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest { throw 'HTTP 404' }
-        $errs = @(Get-FoundryResponseInputItem -Id 'missing' 2>&1 | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+        $out = Get-FoundryResponseInputItem -Id 'missing' -ErrorAction Continue 2>&1
+        $errs = @($out | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
         $errs | Should -HaveCount 1
     }
 }
@@ -181,7 +183,8 @@ Describe 'Remove-FoundryResponse' {
             if ($PathParameters.id -eq 'missing') { throw 'HTTP 404' }
             [PSCustomObject]@{ id = $PathParameters.id; deleted = $true }
         }
-        $errs = @(Remove-FoundryResponse -Id 'missing', 'r2' -Confirm:$false 2>&1 | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+        $out = Remove-FoundryResponse -Id 'missing', 'r2' -Confirm:$false -ErrorAction Continue 2>&1
+        $errs = @($out | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
         $errs | Should -HaveCount 1
         Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -Times 1 -Exactly -Scope It -ParameterFilter {
             $PathParameters.id -eq 'r2'
