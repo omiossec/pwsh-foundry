@@ -1,6 +1,6 @@
 # Integration: Foundry CLI compatibility
 
-`Test-FoundryCompatibility.ps1` runs every PwshFoundry feature against the Foundry CLI and
+`Test-FoundryCompatibility.ps1` runs every PwshLocalFoundry feature against the Foundry CLI and
 service installed on this machine. It reports the CLI version and, for each feature, whether
 it **passes**, **fails**, or **behaves differently** from a previous CLI version.
 

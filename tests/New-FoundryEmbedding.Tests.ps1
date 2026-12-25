@@ -1,7 +1,7 @@
 #Requires -Modules @{ ModuleName='Pester'; ModuleVersion='5.0' }
 
 BeforeAll {
-    Import-Module "$PSScriptRoot/../src/PwshFoundry/PwshFoundry.psd1" -Force
+    Import-Module "$PSScriptRoot/../src/PwshLocalFoundry/PwshLocalFoundry.psd1" -Force
 
     # Pester executes module-scoped mock bodies in the module's scope, so the fake
     # response is built by a function the mocks can reach through the global scope.
@@ -24,9 +24,18 @@ AfterAll {
 
 Describe 'New-FoundryEmbedding' {
 
+    BeforeAll {
+        Mock -ModuleName PwshLocalFoundry Get-FoundryModelList {
+            [PSCustomObject]@{ alias = 'qwen3-embedding-0.6b'; id = 'qwen3-embedding-0.6b:1'; cached = $true }
+        }
+        Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
+            @('qwen3-embedding-0.6b:1')
+        } -ParameterFilter { $Action -eq 'models-loaded' }
+    }
+
     Context 'Model validation' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Test-FoundryModelName { $false }
+            Mock -ModuleName PwshLocalFoundry Test-FoundryModelName { $false }
         }
 
         It 'throws FoundryModelNotFound for an unknown model' {
@@ -37,28 +46,22 @@ Describe 'New-FoundryEmbedding' {
 
     Context 'Correct API call' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Test-FoundryModelName { $true }
-            Mock -ModuleName PwshFoundry Get-FoundryModelList {
-                [PSCustomObject]@{ alias = 'qwen3-embedding-0.6b'; id = 'qwen3-embedding-0.6b:1'; cached = $true }
-            }
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
-                @('qwen3-embedding-0.6b:1')
-            } -ParameterFilter { $Action -eq 'models-loaded' }
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Test-FoundryModelName { $true }
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 New-FakeEmbeddingResponse
             } -ParameterFilter { $Action -eq 'embeddings' }
         }
 
         It 'calls the embeddings action with POST' {
             New-FoundryEmbedding -Model 'qwen3-embedding-0.6b' -Text 'hello'
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Action -eq 'embeddings' -and $Method -eq 'POST'
             }
         }
 
         It 'sends the versioned model id and input in the body' {
             New-FoundryEmbedding -Model 'qwen3-embedding-0.6b' -Text 'first', 'second'
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Action -eq 'embeddings' -and
                 $Body.model -eq 'qwen3-embedding-0.6b:1' -and
                 $Body.input.Count -eq 2 -and
@@ -69,17 +72,17 @@ Describe 'New-FoundryEmbedding' {
 
         It 'does not load the model when the versioned id is already loaded' {
             New-FoundryEmbedding -Model 'qwen3-embedding-0.6b' -Text 'hello'
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -Times 0 -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -Times 0 -ParameterFilter {
                 $Action -eq 'model-load'
             }
         }
 
         It 'batches pipeline input into a single request' {
             'first', 'second', 'third' | New-FoundryEmbedding -Model 'qwen3-embedding-0.6b'
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -Times 1 -Exactly -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -Times 1 -Exactly -ParameterFilter {
                 $Action -eq 'embeddings'
             }
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Action -eq 'embeddings' -and $Body.input.Count -eq 3
             }
         }
@@ -87,19 +90,19 @@ Describe 'New-FoundryEmbedding' {
 
     Context 'Model loading' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Test-FoundryModelName { $true }
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Test-FoundryModelName { $true }
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 @('some-other-model')
             } -ParameterFilter { $Action -eq 'models-loaded' }
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest { } -ParameterFilter { $Action -eq 'model-load' }
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest { } -ParameterFilter { $Action -eq 'model-load' }
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 New-FakeEmbeddingResponse
             } -ParameterFilter { $Action -eq 'embeddings' }
         }
 
         It 'loads the model when it is not loaded' {
             New-FoundryEmbedding -Model 'qwen3-embedding-0.6b' -Text 'hello'
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Action -eq 'model-load' -and $PathParameters.name -eq 'qwen3-embedding-0.6b'
             }
         }
@@ -107,11 +110,8 @@ Describe 'New-FoundryEmbedding' {
 
     Context 'Output mapping' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Test-FoundryModelName { $true }
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
-                @('qwen3-embedding-0.6b')
-            } -ParameterFilter { $Action -eq 'models-loaded' }
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Test-FoundryModelName { $true }
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 New-FakeEmbeddingResponse
             } -ParameterFilter { $Action -eq 'embeddings' }
 

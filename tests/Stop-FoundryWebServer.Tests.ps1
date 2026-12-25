@@ -1,14 +1,14 @@
 #Requires -Modules @{ ModuleName='Pester'; ModuleVersion='5.0' }
 
 BeforeAll {
-    Import-Module "$PSScriptRoot/../src/PwshFoundry/PwshFoundry.psd1" -Force
+    Import-Module "$PSScriptRoot/../src/PwshLocalFoundry/PwshLocalFoundry.psd1" -Force
 }
 
 Describe 'Stop-FoundryWebServer' {
 
     Context 'No server is tracked' {
         BeforeAll {
-            InModuleScope PwshFoundry { $script:FoundryWebServerProcess = $null }
+            InModuleScope PwshLocalFoundry { $script:FoundryWebServerProcess = $null }
         }
 
         It 'emits a warning and does not throw' {
@@ -18,7 +18,7 @@ Describe 'Stop-FoundryWebServer' {
 
     Context 'Server process has already exited' {
         BeforeAll {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 # Use a process that has definitely exited
                 $p = Start-Process -FilePath 'cmd' -ArgumentList '/c exit 0' -PassThru -WindowStyle Hidden
                 $p.WaitForExit(3000) | Out-Null
@@ -34,14 +34,35 @@ Describe 'Stop-FoundryWebServer' {
         }
 
         It 'clears module state after stop' {
-            $endpoint = InModuleScope PwshFoundry { $script:FoundryWebServerEndpoint }
+            $endpoint = InModuleScope PwshLocalFoundry { $script:FoundryWebServerEndpoint }
             $endpoint | Should -BeNullOrEmpty
+        }
+    }
+
+    Context '-WhatIf' {
+        AfterAll {
+            InModuleScope PwshLocalFoundry {
+                $script:FoundryWebServerProcess  = $null
+                $script:FoundryWebServerEndpoint = $null
+            }
+        }
+
+        It 'keeps the tracked server' {
+            InModuleScope PwshLocalFoundry {
+                $p = Start-Process -FilePath 'cmd' -ArgumentList '/c exit 0' -PassThru -WindowStyle Hidden
+                $p.WaitForExit(3000) | Out-Null
+                $script:FoundryWebServerProcess  = $p
+                $script:FoundryWebServerEndpoint = 'http://127.0.0.1:52495/v1'
+            }
+            Stop-FoundryWebServer -WhatIf
+            InModuleScope PwshLocalFoundry { $script:FoundryWebServerEndpoint } |
+                Should -Be 'http://127.0.0.1:52495/v1'
         }
     }
 
     Context 'Clears all module state variables' {
         BeforeAll {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 $p = Start-Process -FilePath 'cmd' -ArgumentList '/c exit 0' -PassThru -WindowStyle Hidden
                 $p.WaitForExit(3000) | Out-Null
                 $script:FoundryWebServerProcess  = $p
@@ -54,19 +75,19 @@ Describe 'Stop-FoundryWebServer' {
         }
 
         It 'clears FoundryWebServerProcess' {
-            InModuleScope PwshFoundry { $script:FoundryWebServerProcess } | Should -BeNullOrEmpty
+            InModuleScope PwshLocalFoundry { $script:FoundryWebServerProcess } | Should -BeNullOrEmpty
         }
 
         It 'clears FoundryWebServerEndpoint' {
-            InModuleScope PwshFoundry { $script:FoundryWebServerEndpoint } | Should -BeNullOrEmpty
+            InModuleScope PwshLocalFoundry { $script:FoundryWebServerEndpoint } | Should -BeNullOrEmpty
         }
 
         It 'clears FoundryWebServerModelId' {
-            InModuleScope PwshFoundry { $script:FoundryWebServerModelId } | Should -BeNullOrEmpty
+            InModuleScope PwshLocalFoundry { $script:FoundryWebServerModelId } | Should -BeNullOrEmpty
         }
 
         It 'clears FoundryWebServerTempDir' {
-            InModuleScope PwshFoundry { $script:FoundryWebServerTempDir } | Should -BeNullOrEmpty
+            InModuleScope PwshLocalFoundry { $script:FoundryWebServerTempDir } | Should -BeNullOrEmpty
         }
     }
 }

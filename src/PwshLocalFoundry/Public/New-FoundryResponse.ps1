@@ -6,7 +6,7 @@ function New-FoundryResponse {
         Creates a model response with the Foundry Local Responses API (/v1/responses).
     .DESCRIPTION
         POSTs a request to the OpenAI-compatible Responses API of Foundry Local 0.14.0+ and returns
-        a PwshFoundry.Response object (Id, Status, Text, Reasoning, ToolCalls, Usage, ...).
+        a PwshLocalFoundry.Response object (Id, Status, Text, Reasoning, ToolCalls, Usage, ...).
 
         Conversations can be chained without resending the history: create the first response with
         -Store, then pass its Id to -PreviousResponseId (or pipe the response object into the next
@@ -29,7 +29,7 @@ function New-FoundryResponse {
     .PARAMETER PreviousResponseId
         Id of a stored response to continue.
     .PARAMETER PreviousResponse
-        A stored response to continue (a PwshFoundry.Response object, a raw response, or an id
+        A stored response to continue (a PwshLocalFoundry.Response object, a raw response, or an id
         string). Usually piped in. Ignored when -PreviousResponseId is given.
     .PARAMETER Store
         Store the response in the Foundry service so it can be continued, listed or retrieved.
@@ -56,7 +56,7 @@ function New-FoundryResponse {
         'Public' (default) or 'Local' for models registered in the Local Catalog (BYOM). Local
         catalog models are not resolved nor loaded automatically.
     .PARAMETER Raw
-        Return the raw service response instead of the PwshFoundry.Response object.
+        Return the raw service response instead of the PwshLocalFoundry.Response object.
     .EXAMPLE
         New-FoundryResponse -Model 'qwen3-0.6b' -Prompt 'Explain PowerShell pipelines in one sentence.'
     .EXAMPLE
@@ -73,7 +73,7 @@ function New-FoundryResponse {
         supported by the service, so they are not exposed.
     #>
     [CmdletBinding(DefaultParameterSetName = 'Prompt', SupportsShouldProcess)]
-    [OutputType('PwshFoundry.Response')]
+    [OutputType('PwshLocalFoundry.Response')]
     param(
         [Parameter(Mandatory)]
         [ValidateNotNullOrEmpty()]

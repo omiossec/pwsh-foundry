@@ -1,0 +1,153 @@
+name: Release
+
+# Runs on a version tag. See doc/PUBLISHING.md.
+#   1. build   - checks the tag, then analyze, test, build, verify and package. Any failure stops the release.
+#   2. publish - stable tags only (v1.2.3): pushes the built module to the PowerShell Gallery.
+#   3. release - creates the GitHub release, once the Gallery publish has succeeded or been skipped.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Analyze, test and build
+    # Windows: some tests start cmd.exe.
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    outputs:
+      stable: ${{ steps.version.outputs.stable }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag against the manifest and the changelog
+        id: version
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          $manifest   = Import-PowerShellDataFile ./src/PwshLocalFoundry/PwshLocalFoundry.psd1
+          $prerelease = $manifest.PrivateData.PSData['Prerelease']
+          $version    = if ($prerelease) { "$($manifest.ModuleVersion)-$prerelease" } else { $manifest.ModuleVersion }
+          if ($env:TAG_NAME -cne "v$version") {
+              throw "Tag '$env:TAG_NAME' does not match the manifest version 'v$version'."
+          }
+
+          # The changelog section of this version becomes the GitHub release notes.
+          $pattern = "(?ms)^## \[$([regex]::Escape($version))\][^\n]*\n(?<notes>.*?)(?=^## \[|^\[[^\]]+\]:|\z)"
+          $section = [regex]::Match((Get-Content ./CHANGELOG.md -Raw), $pattern)
+          $notes   = $section.Groups['notes'].Value.Trim()
+          if (-not $notes) { throw "CHANGELOG.md has no '## [$version]' section with content." }
+          $null = New-Item -ItemType Directory ./release -Force
+          Set-Content ./release/notes.md $notes
+
+          $stable = if ($prerelease) { 'false' } else { 'true' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "stable=$stable"   >> $env:GITHUB_OUTPUT
+
+      - name: Install build dependencies
+        run: |
+          $common = @{ Repository = 'PSGallery'; TrustRepository = $true; Scope = 'CurrentUser'; Quiet = $true }
+          Install-PSResource -Name Pester -Version '[5.5.0,6.0.0)' @common
+          Install-PSResource -Name PSScriptAnalyzer -Version '[1.21.0,2.0.0)' @common
+
+      - name: Analyze, test, build, verify and package
+        run: ./build/build.ps1 -Task All
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: build/output/TestResults.xml
+          if-no-files-found: ignore
+
+      - name: Upload the built module
+        uses: actions/upload-artifact@v4
+        with:
+          name: module
+          path: build/output/PwshLocalFoundry
+          if-no-files-found: error
+
+      - name: Upload the release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: |
+            build/output/*.zip
+            build/output/*.nupkg
+          if-no-files-found: error
+
+      - name: Upload the release notes
+        uses: actions/upload-artifact@v4
+        with:
+          name: notes
+          path: release/notes.md
+          if-no-files-found: error
+
+  publish:
+    name: Publish to the PowerShell Gallery
+    needs: build
+    if: needs.build.outputs.stable == 'true'
+    runs-on: ubuntu-latest
+    # Add required reviewers to this environment in the repository settings to gate the publish.
+    environment: psgallery
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the built module
+        uses: actions/download-artifact@v4
+        with:
+          name: module
+          path: build/output/PwshLocalFoundry
+
+      - name: Publish
+        env:
+          PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
+        run: |
+          if (-not $env:PSGALLERY_API_KEY) { throw 'The PSGALLERY_API_KEY secret is not set.' }
+          $key = ConvertTo-SecureString -String $env:PSGALLERY_API_KEY -AsPlainText -Force
+          ./build/build.ps1 -Task Publish -NuGetApiKey $key
+
+  release:
+    name: Create the GitHub release
+    needs: [build, publish]
+    # publish is skipped for pre-releases, which would otherwise skip this job too.
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.publish.result != 'failure' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download the release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+
+      - name: Download the release notes
+        uses: actions/download-artifact@v4
+        with:
+          name: notes
+          path: notes
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=""
+          if [[ "$TAG" == *-* ]]; then prerelease="--prerelease"; fi
+          gh release create "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "PwshLocalFoundry $TAG" \
+            --notes-file notes/notes.md \
+            --verify-tag \
+            $prerelease

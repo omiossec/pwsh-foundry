@@ -1,92 +1,50 @@
 #Requires -Modules @{ ModuleName='Pester'; ModuleVersion='5.0' }
 
 BeforeAll {
-    Import-Module "$PSScriptRoot/../src/PwshFoundry/PwshFoundry.psd1" -Force
+    Import-Module "$PSScriptRoot/../src/PwshLocalFoundry/PwshLocalFoundry.psd1" -Force
 }
 
 Describe 'Get-FoundryModelCache' {
 
-    Context 'Models found in cache' {
+    Context 'Models are loaded' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Get-FoundryServicePort { 5273 }
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
-                [PSCustomObject]@{
-                    object = 'list'
-                    data   = @(
-                        [PSCustomObject]@{ id = 'phi-3';   object = 'model' }
-                        [PSCustomObject]@{ id = 'llama-3'; object = 'model' }
-                    )
-                }
-            }
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest { 'phi-3:1', 'llama-3:2' }
         }
 
-        It 'returns an array' {
-            $result = Get-FoundryModelCache
-            $result | Should -BeOfType [object]
-            @($result).Count | Should -BeGreaterThan 0
+        It 'returns one entry per model' {
+            @(Get-FoundryModelCache).Count | Should -Be 2
         }
 
-        It 'returns one entry per cached model' {
-            $result = Get-FoundryModelCache
-            @($result).Count | Should -Be 2
+        It 'returns the model ids sent by the service' {
+            Get-FoundryModelCache | Should -Be @('phi-3:1', 'llama-3:2')
         }
 
-        It 'returns the model objects from the data property' {
-            $result = Get-FoundryModelCache
-            $result[0].id | Should -Be 'phi-3'
-            $result[1].id | Should -Be 'llama-3'
-        }
-
-        It 'calls the /openai/models path with GET' {
+        It 'sends the models-loaded action with GET' {
             Get-FoundryModelCache
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
-                $Path -eq '/openai/models' -and $Method -eq 'GET'
-            }
-        }
-
-        It 'passes the port from Get-FoundryServicePort to the API call' {
-            Get-FoundryModelCache
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
-                $Port -eq 5273
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -Times 1 -Exactly -ParameterFilter {
+                $Action -eq 'models-loaded' -and $Method -eq 'GET'
             }
         }
     }
 
-    Context 'No models in cache' {
-        BeforeAll {
-            Mock -ModuleName PwshFoundry Get-FoundryServicePort { 5273 }
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
-                [PSCustomObject]@{ object = 'list'; data = @() }
-            }
+    Context 'No models' {
+        It 'returns nothing for an empty list' {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest { @() }
+            @(Get-FoundryModelCache).Count | Should -Be 0
         }
 
-        It 'returns an empty array' {
-            $result = Get-FoundryModelCache
-            @($result).Count | Should -Be 0
-        }
-    }
-
-    Context 'API returns null or no data property' {
-        BeforeAll {
-            Mock -ModuleName PwshFoundry Get-FoundryServicePort { 5273 }
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest { $null }
-        }
-
-        It 'returns an empty array instead of null' {
-            $result = Get-FoundryModelCache
-            $result | Should -Not -BeNullOrEmpty -ErrorAction SilentlyContinue
-            @($result).Count | Should -Be 0
+        It 'returns nothing for a null response' {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest { $null }
+            @(Get-FoundryModelCache).Count | Should -Be 0
         }
     }
 
     Context 'Service is not running' {
-        BeforeAll {
-            Mock -ModuleName PwshFoundry Get-FoundryServicePort {
-                throw [System.Exception]::new('Foundry service failed to start.')
-            }
-        }
-
         It 'propagates the error from Get-FoundryServicePort' {
+            Mock -ModuleName PwshLocalFoundry Get-FoundryVersion {
+                [PSCustomObject]@{ Source = 'CLI'; Version = '0.14.0'; Message = '0.14.0' }
+            }
+            Mock -ModuleName PwshLocalFoundry Get-FoundryServicePort { throw 'Foundry service failed to start.' }
             { Get-FoundryModelCache } | Should -Throw -ExpectedMessage '*failed to start*'
         }
     }

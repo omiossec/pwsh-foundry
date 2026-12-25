@@ -1,16 +1,16 @@
 #Requires -Modules @{ ModuleName='Pester'; ModuleVersion='5.0' }
 
 BeforeAll {
-    Import-Module "$PSScriptRoot/../src/PwshFoundry/PwshFoundry.psd1" -Force
+    Import-Module "$PSScriptRoot/../src/PwshLocalFoundry/PwshLocalFoundry.psd1" -Force
 }
 
 Describe 'Invoke-FoundryDecision' {
 
     BeforeAll {
-        Mock -ModuleName PwshFoundry Resolve-FoundryModel {
+        Mock -ModuleName PwshLocalFoundry Resolve-FoundryModel {
             [PSCustomObject]@{ alias = 'kev-0.8b'; id = 'kev-0.8b-generic-gpu:1'; cached = $true }
         }
-        Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+        Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
             [PSCustomObject]@{
                 model   = 'kev-0.8b-generic-gpu:1'
                 answers = [PSCustomObject]@{ billing = 0.97 }
@@ -23,14 +23,14 @@ Describe 'Invoke-FoundryDecision' {
     Context 'Request body' {
         It 'calls the decision action with POST on the public catalog' {
             Invoke-FoundryDecision -Model 'kev-0.8b' -State $state -Predicate @{ billing = 'About billing?' }
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Action -eq 'decision' -and $Method -eq 'POST' -and $Catalog -eq 'Public'
             }
         }
 
         It 'sends model, state and a noul question for -Predicate' {
             Invoke-FoundryDecision -Model 'kev-0.8b' -State $state -Predicate @{ billing = 'About billing?' }
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Body.model -eq 'kev-0.8b' -and
                 $Body.state.ticket -eq 'I was charged twice' -and
                 $Body.questions['billing'].type -eq 'noul' -and
@@ -41,7 +41,7 @@ Describe 'Invoke-FoundryDecision' {
         It 'sends a choice question with its options as criteria' {
             Invoke-FoundryDecision -Model 'kev-0.8b' -State $state `
                 -Choice @{ team = [ordered]@{ sales = 'Sales'; support = 'Support' } }
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Body.questions['team'].type -eq 'choice' -and
                 $Body.questions['team'].criteria['support'] -eq 'Support'
             }
@@ -49,7 +49,7 @@ Describe 'Invoke-FoundryDecision' {
 
         It 'sends a score question with its levels in order' {
             Invoke-FoundryDecision -Model 'kev-0.8b' -State $state -Score @{ priority = 'low', 'medium', 'high' }
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Body.questions['priority'].type -eq 'score' -and
                 ($Body.questions['priority'].criteria -join ',') -eq 'low,medium,high'
             }
@@ -61,14 +61,14 @@ Describe 'Invoke-FoundryDecision' {
                 -Score @{ s = 'a', 'b' } `
                 -Choice @{ c = @{ a = 'A'; b = 'B' } } `
                 -Predicate @{ p = 'q' }
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -ParameterFilter {
                 (@($Body.questions.Keys) -join ',') -eq 'p,c,s,raw'
             }
         }
 
         It 'produces the JSON keys the service parses' {
             Invoke-FoundryDecision -Model 'kev-0.8b' -State $state -Predicate @{ billing = 'About billing?' }
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -ParameterFilter {
                 ($Body | ConvertTo-Json -Depth 10 -Compress) -eq
                     '{"model":"kev-0.8b","state":{"ticket":"I was charged twice"},' +
                     '"questions":{"billing":{"type":"noul","instructions":"About billing?"}}}'
@@ -77,26 +77,26 @@ Describe 'Invoke-FoundryDecision' {
 
         It 'omits temperature unless given' {
             Invoke-FoundryDecision -Model 'kev-0.8b' -State $state -Predicate @{ p = 'q' }
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -ParameterFilter {
                 -not $Body.Contains('temperature')
             }
             Invoke-FoundryDecision -Model 'kev-0.8b' -State $state -Predicate @{ p = 'q' } -Temperature 1.0
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Body['temperature'] -eq 1.0
             }
         }
 
         It 'passes -Catalog Local and skips the catalog check' {
             Invoke-FoundryDecision -Model 'my-byom-model' -State $state -Predicate @{ p = 'q' } -Catalog Local
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter { $Catalog -eq 'Local' }
-            Should -Invoke Resolve-FoundryModel -ModuleName PwshFoundry -Times 0 -Exactly -Scope It
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -ParameterFilter { $Catalog -eq 'Local' }
+            Should -Invoke Resolve-FoundryModel -ModuleName PwshLocalFoundry -Times 0 -Exactly -Scope It
         }
     }
 
     Context 'Output' {
-        It 'returns a PwshFoundry.Decision object' {
+        It 'returns a PwshLocalFoundry.Decision object' {
             $result = Invoke-FoundryDecision -Model 'kev-0.8b' -State $state -Predicate @{ billing = 'q' }
-            $result.PSObject.TypeNames[0] | Should -Be 'PwshFoundry.Decision'
+            $result.PSObject.TypeNames[0] | Should -Be 'PwshLocalFoundry.Decision'
             $result.Model | Should -Be 'kev-0.8b-generic-gpu:1'
             $result.Answers.billing | Should -Be 0.97
             $result.Questions['billing'].type | Should -Be 'noul'
@@ -105,7 +105,7 @@ Describe 'Invoke-FoundryDecision' {
 
         It 'returns the raw response with -Raw' {
             $result = Invoke-FoundryDecision -Model 'kev-0.8b' -State $state -Predicate @{ billing = 'q' } -Raw
-            $result.PSObject.TypeNames[0] | Should -Not -Be 'PwshFoundry.Decision'
+            $result.PSObject.TypeNames[0] | Should -Not -Be 'PwshLocalFoundry.Decision'
             $result.answers.billing | Should -Be 0.97
         }
     }
@@ -142,13 +142,13 @@ Describe 'Invoke-FoundryDecision' {
         }
 
         It 'rejects an unknown model' {
-            Mock -ModuleName PwshFoundry Resolve-FoundryModel { }
+            Mock -ModuleName PwshLocalFoundry Resolve-FoundryModel { }
             { Invoke-FoundryDecision -Model 'nope' -State $state -Predicate @{ p = 'q' } } |
                 Should -Throw -ErrorId 'FoundryModelNotFound*'
         }
 
         It 'rejects a model that is not downloaded' {
-            Mock -ModuleName PwshFoundry Resolve-FoundryModel {
+            Mock -ModuleName PwshLocalFoundry Resolve-FoundryModel {
                 [PSCustomObject]@{ alias = 'kev-4b'; id = 'kev-4b-generic-gpu:1'; cached = $false }
             }
             { Invoke-FoundryDecision -Model 'kev-4b' -State $state -Predicate @{ p = 'q' } } |
@@ -156,7 +156,7 @@ Describe 'Invoke-FoundryDecision' {
         }
 
         It 'surfaces service errors as terminating errors' {
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest { throw 'HTTP 400 - expected typed-decision' }
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest { throw 'HTTP 400 - expected typed-decision' }
             { Invoke-FoundryDecision -Model 'kev-0.8b' -State $state -Predicate @{ p = 'q' } } |
                 Should -Throw -ExpectedMessage '*typed-decision*'
         }

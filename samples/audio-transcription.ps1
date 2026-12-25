@@ -27,7 +27,7 @@ param(
     [string] $TargetLanguage = 'fr'
 )
 
-Import-Module (Join-Path $PSScriptRoot '../src/PwshFoundry/PwshFoundry.psd1') -Force
+Import-Module (Join-Path $PSScriptRoot '../src/PwshLocalFoundry/PwshLocalFoundry.psd1') -Force
 
 $catalogEntry = Get-FoundryModelList | Where-Object { $_.alias -eq $Model -or $_.id -like "${Model}*" } |
     Select-Object -First 1

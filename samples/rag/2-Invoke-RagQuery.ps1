@@ -48,7 +48,7 @@ param(
     [switch] $CompareWithoutRag
 )
 
-Import-Module "$PSScriptRoot/../../src/PwshFoundry/PwshFoundry.psd1" -Force
+Import-Module "$PSScriptRoot/../../src/PwshLocalFoundry/PwshLocalFoundry.psd1" -Force
 Import-Module "$PSScriptRoot/RagHelpers.psm1" -Force
 
 if (-not (Test-Path -Path $IndexPath)) {

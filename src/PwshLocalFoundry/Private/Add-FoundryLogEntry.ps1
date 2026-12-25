@@ -1,4 +1,4 @@
-function New-FoundryLogEntries {
+function Add-FoundryLogEntry {
     <#
     .SYNOPSIS
         Appends a chat interaction entry to a Foundry log file.
@@ -15,14 +15,14 @@ function New-FoundryLogEntries {
     .PARAMETER AssistantPrompt
         The assistant's response returned by the model.
     .PARAMETER LogFilePath
-        Path to the log file. Defaults to 'PwshFoundry_ChatLog.jsonl' in the current user's
+        Path to the log file. Defaults to 'PwshLocalFoundry_ChatLog.jsonl' in the current user's
         temporary directory.
     .EXAMPLE
-        New-FoundryLogEntries -Model 'phi-3' -SystemPrompt 'You are helpful.' -UserPrompt 'Hi' -AssistantPrompt 'Hello!'
+        Add-FoundryLogEntry -Model 'phi-3' -SystemPrompt 'You are helpful.' -UserPrompt 'Hi' -AssistantPrompt 'Hello!'
 
         Appends an entry to the default log file in the user's temp directory.
     .EXAMPLE
-        New-FoundryLogEntries -Model 'phi-3' -SystemPrompt 'sys' -UserPrompt 'hi' -AssistantPrompt 'hello' -LogFilePath 'C:\logs\foundry.jsonl'
+        Add-FoundryLogEntry -Model 'phi-3' -SystemPrompt 'sys' -UserPrompt 'hi' -AssistantPrompt 'hello' -LogFilePath 'C:\logs\foundry.jsonl'
 
         Appends an entry to a specific log file.
     #>
@@ -41,7 +41,7 @@ function New-FoundryLogEntries {
         [string]$AssistantPrompt,
 
         [Parameter()]
-        [string]$LogFilePath = (Join-Path ([System.IO.Path]::GetTempPath()) 'PwshFoundry_ChatLog.jsonl')
+        [string]$LogFilePath = (Join-Path ([System.IO.Path]::GetTempPath()) 'PwshLocalFoundry_ChatLog.jsonl')
     )
 
     $entry = [ordered]@{

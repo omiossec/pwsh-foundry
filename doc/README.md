@@ -1,6 +1,6 @@
 # Cmdlet reference
 
-This document contains the full per-cmdlet reference for **PwshFoundry**. See the main [README](../README.md) for installation, quick start, and other project-level information.
+This document contains the full per-cmdlet reference for **PwshLocalFoundry**. See the main [README](../README.md) for installation, quick start, and other project-level information.
 
 ### `Get-FoundryVersion`
 
@@ -294,7 +294,7 @@ $result.message.content   # final answer, after the tool ran and its result was 
 | `FrequencyPenalty` | `double` | No | -2.0 – 2.0 | Penalises tokens by their frequency in the context. |
 | `User` | `string` | No | default: `pwshChat` | End-user identifier forwarded to the API. |
 | `CountTokenOnly` | `switch` | No | — | Sends the same chat completion request but returns only the `usage` object (`prompt_tokens`, `completion_tokens`, `total_tokens`) instead of the full mapped result. No separate log entry is written in this mode. |
-| `LogFilePath` | `string` | No | default: temp folder | Path to a log file. When the request completes, the system prompt, user prompt, and assistant response are appended to it as a JSON-line entry via `New-FoundryLogEntries`. If omitted, entries are logged to `PwshFoundry_ChatLog.jsonl` in the current user's temp directory. An invalid path (or one whose parent directory doesn't exist) throws a terminating error before any request is sent. Not applied when `-CountTokenOnly` is used. |
+| `LogFilePath` | `string` | No | default: temp folder | Path to a log file. When the request completes, the system prompt, user prompt, and assistant response are appended to it as a JSON-line entry via `Add-FoundryLogEntry`. If omitted, entries are logged to `PwshLocalFoundry_ChatLog.jsonl` in the current user's temp directory. An invalid path (or one whose parent directory doesn't exist) throws a terminating error before any request is sent. Not applied when `-CountTokenOnly` is used. |
 | `Tools` | `FoundryTool[]` | No | — | One or more tools (from `New-FoundryTool`) the model may call. When the model responds with tool calls, each handler is invoked and the results are sent back automatically until the model produces a final answer or `MaxToolRounds` is reached. |
 | `ToolChoice` | `string` | No | — | `'auto'`, `'none'`, `'required'`, or the name of one of `Tools` to force that specific call on the first request. Follow-up requests after tool execution always revert to automatic. Requires `Tools`. |
 | `MaxToolRounds` | `int` | No | 1 – 10, default `5` | Maximum number of tool-execution rounds before `Tools` is omitted from the request, forcing the model to answer. |
@@ -345,7 +345,7 @@ New-FoundryAudioTranscription -ModelId 'whisper-large-v3-turbo' -AudioFile './in
 | `Prompt` | `string` | No | — | Text to guide the style or continue a previous segment. |
 | `Temperature` | `double` | No | — | Sampling temperature between 0 and 1. |
 | `ResponseFormat` | `string` | No | `text` | One of `text`, `json`. |
-| `LogFilePath` | `string` | No | default: temp folder | Path to a log file. When the request completes, an entry is appended via `New-FoundryLogEntries` recording the model, the audio file/language as the "user prompt", and the transcription result as the "assistant response". If omitted, entries are logged to `PwshFoundry_ChatLog.jsonl` in the current user's temp directory. An invalid path throws a terminating error before any request is sent. |
+| `LogFilePath` | `string` | No | default: temp folder | Path to a log file. When the request completes, an entry is appended via `Add-FoundryLogEntry` recording the model, the audio file/language as the "user prompt", and the transcription result as the "assistant response". If omitted, entries are logged to `PwshLocalFoundry_ChatLog.jsonl` in the current user's temp directory. An invalid path throws a terminating error before any request is sent. |
 
 Returns the transcribed text as a string when `-ResponseFormat text` (the default), or an object with `Id`, `Text`, `Model`, `AudioFile` and `Language` when `-ResponseFormat json`.
 See [samples/audio-transcription.ps1](../samples/audio-transcription.ps1).

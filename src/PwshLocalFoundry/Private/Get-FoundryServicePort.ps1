@@ -21,7 +21,7 @@ $useNewApi = $versionInfo.Source -eq 'SDK' -or (
     
 
     if (@($status) -imatch 'Not running') {
-        Write-Verbose 'Foundry service is not running — starting it now.'
+        Write-Verbose 'Foundry service is not running - starting it now.'
         Invoke-FoundryCli -Arguments @($FoundryCmd, 'start') | Out-Null
         $status = Invoke-FoundryCli -Arguments @($FoundryCmd, 'status')
 
@@ -39,7 +39,7 @@ $useNewApi = $versionInfo.Source -eq 'SDK' -or (
 
     if ($useNewApi) {
         $urlLine = @($status) | Where-Object { $_ -match 'http://' } | Select-Object -First 1
-        $port = ([regex]'(?<=:)\d+\s*$').Match($urlLine).Value
+        $port = ([regex]'(?<=:)\d+\s*$').Match("$urlLine").Value
     } else {
         $port = ([regex]'(?<=:)\d+(?=/)').Match($status).Value
     }

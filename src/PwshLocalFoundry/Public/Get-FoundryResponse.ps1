@@ -21,7 +21,7 @@ function Get-FoundryResponse {
     .PARAMETER Catalog
         'Public' (default) or 'Local' for the Local Catalog (BYOM) response store.
     .PARAMETER Raw
-        Return the raw service objects instead of PwshFoundry.Response objects.
+        Return the raw service objects instead of PwshLocalFoundry.Response objects.
     .EXAMPLE
         Get-FoundryResponse -Limit 5
     .EXAMPLE
@@ -32,7 +32,7 @@ function Get-FoundryResponse {
         Requires Foundry Local 0.14.0 or later.
     #>
     [CmdletBinding(DefaultParameterSetName = 'List')]
-    [OutputType('PwshFoundry.Response')]
+    [OutputType('PwshLocalFoundry.Response')]
     param(
         [Parameter(Mandatory, Position = 0, ValueFromPipelineByPropertyName, ParameterSetName = 'Id')]
         [ValidateNotNullOrEmpty()]

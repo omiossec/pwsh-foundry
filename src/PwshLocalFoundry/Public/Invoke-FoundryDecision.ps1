@@ -40,7 +40,7 @@ function Invoke-FoundryDecision {
         'Public' (default) for Microsoft catalog models, 'Local' for models registered in the
         Local Catalog (BYOM).
     .PARAMETER Raw
-        Return the raw service response instead of the PwshFoundry.Decision object.
+        Return the raw service response instead of the PwshLocalFoundry.Decision object.
     .EXAMPLE
         $ticket = @{ subject = 'Charged twice'; body = 'My invoice is wrong, I was charged twice' }
         Invoke-FoundryDecision -Model 'kev-0.8b' -State $ticket `
@@ -53,7 +53,7 @@ function Invoke-FoundryDecision {
         HTTP 400 until this is fixed upstream.
     #>
     [CmdletBinding()]
-    [OutputType('PwshFoundry.Decision')]
+    [OutputType('PwshLocalFoundry.Decision')]
     param(
         [Parameter(Mandatory)]
         [ValidateNotNullOrEmpty()]
@@ -210,7 +210,7 @@ function Invoke-FoundryDecision {
     }
 
     [PSCustomObject]@{
-        PSTypeName = 'PwshFoundry.Decision'
+        PSTypeName = 'PwshLocalFoundry.Decision'
         Model      = $response.model
         Answers    = $response.answers
         Questions  = $questions

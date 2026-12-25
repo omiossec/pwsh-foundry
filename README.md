@@ -1,6 +1,6 @@
 # pwsh-foundry
 
-**PwshFoundry** is a PowerShell module (v0.2.0, alpha) that wraps the [Microsoft Foundry Local](https://github.com/microsoft/foundry-local) CLI and REST API so that PowerShell users and automation scripts can interact with local AI workloads without dropping into raw `afoundry` commands or hand-crafting HTTP requests.
+**PwshLocalFoundry** is a PowerShell module (v0.2.0, alpha) that wraps the [Microsoft Foundry Local](https://github.com/microsoft/foundry-local) CLI and REST API so that PowerShell users and automation scripts can interact with local AI workloads without dropping into raw `afoundry` commands or hand-crafting HTTP requests.
 
 > **Alpha notice** — the API surface is unstable and breaking changes may occur between releases.
 
@@ -46,15 +46,17 @@ brew install microsoft/foundrylocal/foundrylocal
 
 ```powershell
 # Import locally from the repo
-Import-Module ./src/PwshFoundry/PwshFoundry.psd1 -Force
+Import-Module ./src/PwshLocalFoundry/PwshLocalFoundry.psd1 -Force
 ```
+
+Changes are listed in the [CHANGELOG](CHANGELOG.md). Maintainers: see [how to publish a release](doc/PUBLISHING.md).
 
 ---
 
 ## Quick start
 
 ```powershell
-Import-Module ./src/PwshFoundry/PwshFoundry.psd1 -Force
+Import-Module ./src/PwshLocalFoundry/PwshLocalFoundry.psd1 -Force
 
 # Check the CLI version (or detect SDK mode)
 Get-FoundryVersion

@@ -2,7 +2,7 @@
 
 <#
 .SYNOPSIS
-    Runs every PwshFoundry feature against the locally installed Foundry CLI and reports
+    Runs every PwshLocalFoundry feature against the locally installed Foundry CLI and reports
     what passes, what fails and what behaves differently from a previous CLI version.
 .DESCRIPTION
     Foundry Local changes often, and each new CLI version can move REST routes, change JSON
@@ -112,7 +112,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $repoRoot     = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$manifestPath = Join-Path $repoRoot 'src/PwshFoundry/PwshFoundry.psd1'
+$manifestPath = Join-Path $repoRoot 'src/PwshLocalFoundry/PwshLocalFoundry.psd1'
 if (-not $AudioFile) {
     $AudioFile = Join-Path $repoRoot 'samples/Recording.mp3'
 }
@@ -175,7 +175,7 @@ function Get-ShortText {
 # Runs a scriptblock inside the module scope, to reach the private helpers.
 function Invoke-InModule {
     param([Parameter(Mandatory)] [scriptblock] $ScriptBlock, [object[]] $ArgumentList = @())
-    $module = Get-Module PwshFoundry
+    $module = Get-Module PwshLocalFoundry
     & $module $ScriptBlock @ArgumentList
 }
 
@@ -768,11 +768,11 @@ if ($versionInfo.Source -ne 'CLI' -or -not $versionInfo.Version) {
 }
 $cliVersion = $versionInfo.Version
 
-$runDir = Join-Path ([System.IO.Path]::GetTempPath()) "PwshFoundryCompat_$(Get-Date -Format 'yyyyMMddHHmmss')"
+$runDir = Join-Path ([System.IO.Path]::GetTempPath()) "PwshLocalFoundryCompat_$(Get-Date -Format 'yyyyMMddHHmmss')"
 $null = New-Item -ItemType Directory -Path $runDir
 
 Write-Host ''
-Write-Host "PwshFoundry compatibility test - Foundry CLI $cliVersion" -ForegroundColor Cyan
+Write-Host "PwshLocalFoundry compatibility test - Foundry CLI $cliVersion" -ForegroundColor Cyan
 
 $catalog = @()
 try {
@@ -908,7 +908,7 @@ if (-not $NoSave) {
 
     $escape = { param($t) ("$t" -replace '\|', '\|' -replace '\r?\n', ' ') }
     $md = [System.Text.StringBuilder]::new()
-    $null = $md.AppendLine("# PwshFoundry compatibility - Foundry CLI $cliVersion").AppendLine()
+    $null = $md.AppendLine("# PwshLocalFoundry compatibility - Foundry CLI $cliVersion").AppendLine()
     $null = $md.AppendLine("| | |").AppendLine("|---|---|")
     $null = $md.AppendLine("| Foundry CLI | $cliVersion |")
     $null = $md.AppendLine("| Baseline | $($report.Baseline ?? 'none') |")

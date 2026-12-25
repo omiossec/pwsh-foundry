@@ -1,29 +1,29 @@
 #Requires -Modules @{ ModuleName='Pester'; ModuleVersion='5.0' }
 
 BeforeAll {
-    Import-Module "$PSScriptRoot/../src/PwshFoundry/PwshFoundry.psd1" -Force
+    Import-Module "$PSScriptRoot/../src/PwshLocalFoundry/PwshLocalFoundry.psd1" -Force
 
     # Shared mocks: Foundry 0.11.0, a whisper model in the catalog, model already loaded.
     function script:Set-DefaultMock {
         param([string[]] $LoadedModels = @('openai-whisper-small-generic-cpu:4'))
 
-        Mock -ModuleName PwshFoundry Get-FoundryVersion {
+        Mock -ModuleName PwshLocalFoundry Get-FoundryVersion {
             [PSCustomObject]@{ Source = 'CLI'; Version = '0.11.0'; Message = '0.11.0' }
         }
-        Mock -ModuleName PwshFoundry Get-FoundryModelList {
+        Mock -ModuleName PwshLocalFoundry Get-FoundryModelList {
             [PSCustomObject]@{ alias = 'whisper-small'; id = 'openai-whisper-small-generic-cpu:4' }
             [PSCustomObject]@{ alias = 'qwen2.5-0.5b'; id = 'qwen2.5-0.5b-instruct-generic-cpu:4' }
         }
-        Mock -ModuleName PwshFoundry New-FoundryLogEntries { }
+        Mock -ModuleName PwshLocalFoundry Add-FoundryLogEntry { }
         $script:loadedModels = $LoadedModels
-        Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest -ParameterFilter { $Action -eq 'models-loaded' } {
+        Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest -ParameterFilter { $Action -eq 'models-loaded' } {
             , $script:loadedModels
         }
-        Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest -ParameterFilter { $Action -eq 'model-load' } {
+        Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest -ParameterFilter { $Action -eq 'model-load' } {
             $script:loadedModels = @('openai-whisper-small-generic-cpu:4')
             'ok'
         }
-        Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest -ParameterFilter { $Action -eq 'transcribe' } {
+        Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest -ParameterFilter { $Action -eq 'transcribe' } {
             $script:capturedBody = $Body
             [PSCustomObject]@{ id = 'audio_123'; text = ' Hello world' }
         }
@@ -41,7 +41,7 @@ Describe 'New-FoundryAudioTranscription' {
 
         It 'POSTs to the transcribe action' {
             New-FoundryAudioTranscription -ModelId 'whisper-small' -AudioFile $script:audioFile
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Action -eq 'transcribe' -and $Method -eq 'POST'
             }
         }
@@ -60,9 +60,9 @@ Describe 'New-FoundryAudioTranscription' {
         }
 
         It 'does not call the Foundry CLI' {
-            Mock -ModuleName PwshFoundry Invoke-FoundryCli { }
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryCli { }
             New-FoundryAudioTranscription -ModelId 'whisper-small' -AudioFile $script:audioFile
-            Should -Invoke Invoke-FoundryCli -ModuleName PwshFoundry -Times 0
+            Should -Invoke Invoke-FoundryCli -ModuleName PwshLocalFoundry -Times 0
         }
     }
 
@@ -113,7 +113,7 @@ Describe 'New-FoundryAudioTranscription' {
         It 'does not load the model when it is already loaded' {
             Set-DefaultMock
             New-FoundryAudioTranscription -ModelId 'whisper-small' -AudioFile $script:audioFile
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -Times 0 -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -Times 0 -ParameterFilter {
                 $Action -eq 'model-load'
             }
         }
@@ -121,7 +121,7 @@ Describe 'New-FoundryAudioTranscription' {
         It 'loads the model by alias when it is not loaded' {
             Set-DefaultMock -LoadedModels @()
             New-FoundryAudioTranscription -ModelId 'openai-whisper-small-generic-cpu:4' -AudioFile $script:audioFile
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -Times 1 -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -Times 1 -ParameterFilter {
                 $Action -eq 'model-load' -and $PathParameters.name -eq 'whisper-small'
             }
             $script:capturedBody.model | Should -Be 'openai-whisper-small-generic-cpu:4'
@@ -142,7 +142,7 @@ Describe 'New-FoundryAudioTranscription' {
         }
 
         It 'throws on Foundry CLI older than 0.11.0' {
-            Mock -ModuleName PwshFoundry Get-FoundryVersion {
+            Mock -ModuleName PwshLocalFoundry Get-FoundryVersion {
                 [PSCustomObject]@{ Source = 'CLI'; Version = '0.10.2'; Message = '0.10.2' }
             }
             { New-FoundryAudioTranscription -ModelId 'whisper-small' -AudioFile $script:audioFile } |
@@ -150,7 +150,7 @@ Describe 'New-FoundryAudioTranscription' {
         }
 
         It 'accepts SDK mode' {
-            Mock -ModuleName PwshFoundry Get-FoundryVersion {
+            Mock -ModuleName PwshLocalFoundry Get-FoundryVersion {
                 [PSCustomObject]@{ Source = 'SDK'; Version = $null; Message = 'SDK' }
             }
             { New-FoundryAudioTranscription -ModelId 'whisper-small' -AudioFile $script:audioFile } |
@@ -223,11 +223,11 @@ Describe 'New-FoundryAudioTranscription' {
 
     Context 'Mandatory parameters' {
         It 'throws when ModelId is not provided' {
-            { New-FoundryAudioTranscription -AudioFile (Join-Path $TestDrive 'a.mp3') } | Should -Throw
+            Get-Command New-FoundryAudioTranscription | Should -HaveParameter ModelId -Mandatory
         }
 
         It 'throws when AudioFile is not provided' {
-            { New-FoundryAudioTranscription -ModelId 'whisper-small' } | Should -Throw
+            Get-Command New-FoundryAudioTranscription | Should -HaveParameter AudioFile -Mandatory
         }
     }
 }

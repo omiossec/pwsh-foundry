@@ -1,7 +1,7 @@
 #Requires -Modules @{ ModuleName='Pester'; ModuleVersion='5.0' }
 
 BeforeAll {
-    Import-Module "$PSScriptRoot/../src/PwshFoundry/PwshFoundry.psd1" -Force
+    Import-Module "$PSScriptRoot/../src/PwshLocalFoundry/PwshLocalFoundry.psd1" -Force
 }
 
 Describe 'New-FoundryTool' {
@@ -80,15 +80,15 @@ Describe 'New-FoundryTool' {
         }
 
         It 'throws when Name is not provided' {
-            { New-FoundryTool -Description 'weather' -Handler { 'x' } } | Should -Throw
+            Get-Command New-FoundryTool | Should -HaveParameter Name -Mandatory
         }
 
         It 'throws when Description is not provided' {
-            { New-FoundryTool -Name 'Get-Weather' -Handler { 'x' } } | Should -Throw
+            Get-Command New-FoundryTool | Should -HaveParameter Description -Mandatory
         }
 
         It 'throws when Handler is not provided' {
-            { New-FoundryTool -Name 'Get-Weather' -Description 'weather' } | Should -Throw
+            Get-Command New-FoundryTool | Should -HaveParameter Handler -Mandatory
         }
     }
 }

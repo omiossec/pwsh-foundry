@@ -4,7 +4,7 @@ function Test-FoundryLogFilePath {
         Validates that a path is syntactically valid and its parent directory exists.
     .DESCRIPTION
         Used to check a user-supplied -LogFilePath before it is passed to
-        New-FoundryLogEntries, so a bad path fails fast with a clear error
+        Add-FoundryLogEntry, so a bad path fails fast with a clear error
         instead of failing later inside Add-Content.
     .PARAMETER Path
         The candidate log file path to validate.

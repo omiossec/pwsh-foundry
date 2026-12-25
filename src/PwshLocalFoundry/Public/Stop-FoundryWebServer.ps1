@@ -10,13 +10,16 @@ function Stop-FoundryWebServer {
     .EXAMPLE
         Stop-FoundryWebServer
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess)]
     param()
 
     if (-not $script:FoundryWebServerProcess) {
         Write-Warning 'No Foundry web server is currently tracked by this module session. Nothing to stop.'
         return
     }
+
+    $target = "Foundry web server (PID $($script:FoundryWebServerProcess.Id))"
+    if (-not $PSCmdlet.ShouldProcess($target, 'Stop')) { return }
 
     if ($script:FoundryWebServerProcess.HasExited) {
         Write-Verbose "Foundry web server process (PID $($script:FoundryWebServerProcess.Id)) had already exited."

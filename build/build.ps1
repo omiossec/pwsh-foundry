@@ -2,42 +2,56 @@
 
 <#
 .SYNOPSIS
-    Builds, verifies, and packages the PwshFoundry module.
+    Builds, verifies, and packages the PwshLocalFoundry module.
 .DESCRIPTION
-    Assembles every Classes/, Private/ and Public/ script under src/PwshFoundry into a single
-    PwshFoundry.psm1, generates the matching manifest, and packages the result.
+    Assembles every Classes/, Private/ and Public/ script under src/PwshLocalFoundry into a single
+    PwshLocalFoundry.psm1, generates the matching manifest, and packages the result.
 
     Tasks:
       Clean    - remove build/output
       Analyze  - run PSScriptAnalyzer on the source (fails on Warning/Error)
       Test     - run the Pester unit tests (Integration tag excluded)
-      Build    - assemble build/output/PwshFoundry (single .psm1 + .psd1)
+      Build    - assemble build/output/PwshLocalFoundry (single .psm1 + .psd1)
       Verify   - import the built module in a clean pwsh process and check its exports
-      Package  - create PwshFoundry-<version>.zip and PwshFoundry.<version>.nupkg
+      Package  - create PwshLocalFoundry-<version>.zip and PwshLocalFoundry.<version>.nupkg
+      Publish  - publish the built module to the PowerShell Gallery. Needs -NuGetApiKey and a stable
+                 version. Never part of All or Release: it must be asked for explicitly.
       All      - Clean, Analyze, Test, Build, Verify, Package
       Release  - Clean, Build, Verify, Package (no quality gate; used by CI)
 .PARAMETER Task
     One or more tasks to run, in the order given.
 .PARAMETER Version
     Module version to stamp into the built manifest (e.g. 1.2.0 or 1.2.0-preview1).
-    Defaults to ModuleVersion from the source manifest. A leading 'v' is accepted.
+    Defaults to ModuleVersion (and Prerelease, if set) from the source manifest. A leading 'v' is accepted.
+.PARAMETER NuGetApiKey
+    PowerShell Gallery API key, as a SecureString. Required by the Publish task.
+.PARAMETER Repository
+    Repository name for the Publish task. Defaults to PSGallery.
 .EXAMPLE
     ./build/build.ps1 -Task Build, Verify
 .EXAMPLE
     ./build/build.ps1 -Task Release -Version v0.3.0
+.EXAMPLE
+    $key = Read-Host -AsSecureString 'PowerShell Gallery API key'
+    ./build/build.ps1 -Task All, Publish -NuGetApiKey $key
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Clean', 'Analyze', 'Test', 'Build', 'Verify', 'Package', 'All', 'Release')]
+    [ValidateSet('Clean', 'Analyze', 'Test', 'Build', 'Verify', 'Package', 'Publish', 'All', 'Release')]
     [string[]]$Task = 'All',
 
-    [string]$Version
+    [string]$Version,
+
+    [securestring]$NuGetApiKey,
+
+    [ValidateNotNullOrEmpty()]
+    [string]$Repository = 'PSGallery'
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$moduleName   = 'PwshFoundry'
+$moduleName   = 'PwshLocalFoundry'
 $root         = Split-Path $PSScriptRoot -Parent
 $srcRoot      = Join-Path $root "src/$moduleName"
 $outDir       = Join-Path $PSScriptRoot 'output'
@@ -45,8 +59,16 @@ $moduleOutDir = Join-Path $outDir $moduleName
 $sourceFolders = @('Classes', 'Private', 'Public')
 
 function Get-BuildVersion {
-    $manifestVersion = (Import-PowerShellDataFile (Join-Path $srcRoot "$moduleName.psd1")).ModuleVersion
-    $raw = if ($Version) { $Version.TrimStart('v', 'V') } else { $manifestVersion }
+    $manifest = Import-PowerShellDataFile (Join-Path $srcRoot "$moduleName.psd1")
+    $manifestVersion = $manifest.ModuleVersion
+    $prerelease = $manifest.PrivateData.PSData['Prerelease']
+    $raw = if ($Version) {
+        $Version.TrimStart('v', 'V')
+    } elseif ($prerelease) {
+        "$manifestVersion-$prerelease"
+    } else {
+        $manifestVersion
+    }
 
     if ($raw -notmatch '^(?<core>\d+\.\d+\.\d+)(-(?<pre>[0-9A-Za-z]+))?$') {
         throw "Invalid version '$raw'. Expected MAJOR.MINOR.PATCH with an optional -prerelease suffix."
@@ -125,6 +147,8 @@ function Invoke-Analyze {
 function Invoke-Test {
     Write-Host '--- Pester ---' -ForegroundColor Cyan
     Assert-ModuleAvailable -Name Pester -MinimumVersion 5.0
+    # The strict mode of this script would leak into the tests; run them as a plain Invoke-Pester does.
+    Set-StrictMode -Off
     Import-Module Pester -MinimumVersion 5.0
 
     New-Item -ItemType Directory $outDir -Force | Out-Null
@@ -136,7 +160,11 @@ function Invoke-Test {
     $config.TestResult.Enabled    = $true
     $config.TestResult.OutputPath = Join-Path $outDir 'TestResults.xml'
     $result = Invoke-Pester -Configuration $config
-    if ($result.FailedCount -gt 0) { throw "Pester: $($result.FailedCount) test(s) failed." }
+    # Result also covers failed BeforeAll blocks and files that do not load, which FailedCount misses.
+    if ($result.Result -ne 'Passed') {
+        throw "Pester: $($result.FailedCount) test(s), $($result.FailedBlocksCount) block(s) and " +
+            "$($result.FailedContainersCount) file(s) failed."
+    }
     Write-Host 'Test: OK' -ForegroundColor Green
 }
 
@@ -154,7 +182,7 @@ function Invoke-Build {
     [void]$sb.AppendLine('#Requires -Version 7.4')
     [void]$sb.AppendLine()
     [void]$sb.AppendLine("# $moduleName $($buildVersion.Full)")
-    [void]$sb.AppendLine('# Generated by build/build.ps1 - do not edit. Edit the sources in src/PwshFoundry instead.')
+    [void]$sb.AppendLine('# Generated by build/build.ps1 - do not edit. Edit the sources in src/PwshLocalFoundry instead.')
     [void]$sb.AppendLine()
     [void]$sb.AppendLine('#region Module state')
     Get-ModuleStateBlock | ForEach-Object { [void]$sb.AppendLine($_) }
@@ -296,6 +324,32 @@ function Invoke-Package {
     Remove-Item $nupkgDir -Recurse -Force
 }
 
+function Invoke-Publish {
+    Write-Host '--- Publish ---' -ForegroundColor Cyan
+    $psd1Path = Join-Path $moduleOutDir "$moduleName.psd1"
+    if (-not (Test-Path $psd1Path)) { throw "Built module not found at $psd1Path. Run the Build task first." }
+    if (-not $NuGetApiKey) { throw 'The Publish task needs -NuGetApiKey.' }
+
+    # Check what will actually be uploaded, not what the sources say now.
+    $built = Import-PowerShellDataFile $psd1Path
+    $builtPrerelease = $built.PrivateData.PSData['Prerelease']
+    if ($builtPrerelease) {
+        throw "Refusing to publish $($built.ModuleVersion)-${builtPrerelease}: pre-releases are not published."
+    }
+    $expected = Get-BuildVersion
+    if ($expected.Prerelease -or $built.ModuleVersion -ne $expected.Core) {
+        throw "Built module is $($built.ModuleVersion) but $($expected.Full) was expected. Run the Build task again."
+    }
+
+    $plainKey = [System.Net.NetworkCredential]::new('', $NuGetApiKey).Password
+    try {
+        Publish-PSResource -Path $moduleOutDir -Repository $Repository -ApiKey $plainKey
+    } finally {
+        $plainKey = $null
+    }
+    Write-Host "Publish: $moduleName $($built.ModuleVersion) -> $Repository" -ForegroundColor Green
+}
+
 $expanded = foreach ($t in $Task) {
     switch ($t) {
         'All'     { 'Clean', 'Analyze', 'Test', 'Build', 'Verify', 'Package' }
@@ -312,5 +366,6 @@ foreach ($t in $expanded) {
         'Build'   { Invoke-Build }
         'Verify'  { Invoke-Verify }
         'Package' { Invoke-Package }
+        'Publish' { Invoke-Publish }
     }
 }

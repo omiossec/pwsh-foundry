@@ -39,7 +39,7 @@ function Get-FoundryVersion {
         [PSCustomObject]@{
             Source  = 'SDK'
             Version = $null
-            Message = 'Foundry Local CLI not found — using SDK instead'
+            Message = 'Foundry Local CLI not found - using SDK instead'
         }
     }
 

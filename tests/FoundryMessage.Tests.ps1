@@ -1,26 +1,28 @@
 #Requires -Modules @{ ModuleName='Pester'; ModuleVersion='5.0' }
 
 BeforeAll {
-    Import-Module "$PSScriptRoot/../src/PwshFoundry/PwshFoundry.psd1" -Force
+    Import-Module "$PSScriptRoot/../src/PwshLocalFoundry/PwshLocalFoundry.psd1" -Force
+    # The class is only visible inside the module.
+    $script:defaultSystemPrompt = InModuleScope PwshLocalFoundry { [FoundryMessage]::DefaultSystemPrompt }
 }
 
 Describe 'FoundryMessage' {
 
     Context 'Single-argument constructor (user prompt only)' {
         It 'creates an instance without throwing' {
-            { InModuleScope PwshFoundry { [FoundryMessage]::new('Hello') } } | Should -Not -Throw
+            { InModuleScope PwshLocalFoundry { [FoundryMessage]::new('Hello') } } | Should -Not -Throw
         }
 
         It 'uses the default system prompt' {
-            $messages = InModuleScope PwshFoundry {
+            $messages = InModuleScope PwshLocalFoundry {
                 [FoundryMessage]::new('Hello').GetMessages()
             }
             $messages[0].role    | Should -Be 'system'
-            $messages[0].content | Should -Be ([FoundryMessage]::DefaultSystemPrompt)
+            $messages[0].content | Should -Be $script:defaultSystemPrompt
         }
 
         It 'stores the user prompt' {
-            $messages = InModuleScope PwshFoundry {
+            $messages = InModuleScope PwshLocalFoundry {
                 [FoundryMessage]::new('Hello').GetMessages()
             }
             $messages[1].role    | Should -Be 'user'
@@ -28,21 +30,21 @@ Describe 'FoundryMessage' {
         }
 
         It 'throws when user prompt is empty' {
-            { InModuleScope PwshFoundry { [FoundryMessage]::new('') } } | Should -Throw
+            { InModuleScope PwshLocalFoundry { [FoundryMessage]::new('') } } | Should -Throw
         }
 
         It 'throws when user prompt is whitespace' {
-            { InModuleScope PwshFoundry { [FoundryMessage]::new('   ') } } | Should -Throw
+            { InModuleScope PwshLocalFoundry { [FoundryMessage]::new('   ') } } | Should -Throw
         }
 
         It 'throws when user prompt is null' {
-            { InModuleScope PwshFoundry { [FoundryMessage]::new($null) } } | Should -Throw
+            { InModuleScope PwshLocalFoundry { [FoundryMessage]::new($null) } } | Should -Throw
         }
     }
 
     Context 'Two-argument constructor (user prompt + system prompt)' {
         It 'stores both prompts' {
-            $messages = InModuleScope PwshFoundry {
+            $messages = InModuleScope PwshLocalFoundry {
                 [FoundryMessage]::new('What is AI?', 'You are an expert.').GetMessages()
             }
             $messages[0].role    | Should -Be 'system'
@@ -52,38 +54,38 @@ Describe 'FoundryMessage' {
         }
 
         It 'falls back to the default system prompt when system prompt is empty' {
-            $messages = InModuleScope PwshFoundry {
+            $messages = InModuleScope PwshLocalFoundry {
                 [FoundryMessage]::new('Hello', '').GetMessages()
             }
-            $messages[0].content | Should -Be ([FoundryMessage]::DefaultSystemPrompt)
+            $messages[0].content | Should -Be $script:defaultSystemPrompt
         }
 
         It 'falls back to the default system prompt when system prompt is whitespace' {
-            $messages = InModuleScope PwshFoundry {
+            $messages = InModuleScope PwshLocalFoundry {
                 [FoundryMessage]::new('Hello', '   ').GetMessages()
             }
-            $messages[0].content | Should -Be ([FoundryMessage]::DefaultSystemPrompt)
+            $messages[0].content | Should -Be $script:defaultSystemPrompt
         }
 
         It 'throws when user prompt is empty' {
-            { InModuleScope PwshFoundry { [FoundryMessage]::new('', 'You are an expert.') } } | Should -Throw
+            { InModuleScope PwshLocalFoundry { [FoundryMessage]::new('', 'You are an expert.') } } | Should -Throw
         }
 
         It 'throws when user prompt is null' {
-            { InModuleScope PwshFoundry { [FoundryMessage]::new($null, 'You are an expert.') } } | Should -Throw
+            { InModuleScope PwshLocalFoundry { [FoundryMessage]::new($null, 'You are an expert.') } } | Should -Throw
         }
     }
 
     Context 'GetMessages return structure' {
         It 'returns exactly two entries' {
-            $messages = InModuleScope PwshFoundry {
+            $messages = InModuleScope PwshLocalFoundry {
                 [FoundryMessage]::new('Hello').GetMessages()
             }
             $messages.Count | Should -Be 2
         }
 
         It 'returns system message first, user message second' {
-            $messages = InModuleScope PwshFoundry {
+            $messages = InModuleScope PwshLocalFoundry {
                 [FoundryMessage]::new('Hello').GetMessages()
             }
             $messages[0].role | Should -Be 'system'
@@ -91,7 +93,7 @@ Describe 'FoundryMessage' {
         }
 
         It 'each entry has a role and a content key' {
-            $messages = InModuleScope PwshFoundry {
+            $messages = InModuleScope PwshLocalFoundry {
                 [FoundryMessage]::new('Hello').GetMessages()
             }
             foreach ($msg in $messages) {

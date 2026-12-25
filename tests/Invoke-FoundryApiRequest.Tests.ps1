@@ -1,21 +1,21 @@
 #Requires -Modules @{ ModuleName='Pester'; ModuleVersion='5.0' }
 
 BeforeAll {
-    Import-Module "$PSScriptRoot/../src/PwshFoundry/PwshFoundry.psd1" -Force
+    Import-Module "$PSScriptRoot/../src/PwshLocalFoundry/PwshLocalFoundry.psd1" -Force
 }
 
 Describe 'Invoke-FoundryApiRequest' {
 
     BeforeAll {
-        Mock -ModuleName PwshFoundry Get-FoundryVersion {
+        Mock -ModuleName PwshLocalFoundry Get-FoundryVersion {
             [PSCustomObject]@{ Source = 'CLI'; Version = '0.14.0'; Message = '0.14.0' }
         }
-        Mock -ModuleName PwshFoundry Get-FoundryServicePort { 9876 }
+        Mock -ModuleName PwshLocalFoundry Get-FoundryServicePort { 9876 }
     }
 
     Context 'URI construction' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Invoke-RestMethod { [PSCustomObject]@{} }
+            Mock -ModuleName PwshLocalFoundry Invoke-RestMethod { [PSCustomObject]@{} }
         }
 
         It 'maps <Action> to <Path>' -TestCases @(
@@ -29,39 +29,39 @@ Describe 'Invoke-FoundryApiRequest' {
             @{ Action = 'response-create'; Path = '/v1/responses' }
             @{ Action = 'response-list';   Path = '/v1/responses' }
         ) {
-            InModuleScope PwshFoundry -Parameters @{ a = $Action } {
+            InModuleScope PwshLocalFoundry -Parameters @{ a = $Action } {
                 Invoke-FoundryApiRequest -Port 5273 -Action $a -Method GET
             }
-            Should -Invoke Invoke-RestMethod -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-RestMethod -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Uri -eq "http://localhost:5273$Path"
             }
         }
 
         It 'fills and escapes path parameters' {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'model-get' -Method GET `
                     -PathParameters @{ name = 'qwen3-0.6b-generic-gpu:2' }
             }
-            Should -Invoke Invoke-RestMethod -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-RestMethod -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Uri -eq 'http://localhost:5273/v1/models/qwen3-0.6b-generic-gpu%3A2'
             }
         }
 
         It 'builds the input_items route for a response id' {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'response-input-items' -Method GET `
                     -PathParameters @{ id = 'resp_123' }
             }
-            Should -Invoke Invoke-RestMethod -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-RestMethod -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Uri -eq 'http://localhost:5273/v1/responses/resp_123/input_items'
             }
         }
 
         It 'strips a trailing slash from FoundryHost' {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -FoundryHost 'http://127.0.0.1/' -Port 5273 -Action 'status' -Method GET
             }
-            Should -Invoke Invoke-RestMethod -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-RestMethod -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Uri -eq 'http://127.0.0.1:5273/status'
             }
         }
@@ -69,34 +69,34 @@ Describe 'Invoke-FoundryApiRequest' {
 
     Context 'Query string' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Invoke-RestMethod { [PSCustomObject]@{} }
+            Mock -ModuleName PwshLocalFoundry Invoke-RestMethod { [PSCustomObject]@{} }
         }
 
         It 'appends sorted, escaped query parameters and skips nulls' {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'response-list' -Method GET `
                     -Query @{ limit = 5; order = 'asc'; after = $null }
             }
-            Should -Invoke Invoke-RestMethod -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-RestMethod -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Uri -eq 'http://localhost:5273/v1/responses?limit=5&order=asc'
             }
         }
 
         It 'sends booleans as lowercase' {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'models-loaded' -Method GET -Query @{ details = $true }
             }
-            Should -Invoke Invoke-RestMethod -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-RestMethod -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Uri -eq 'http://localhost:5273/models/loaded?details=true'
             }
         }
 
         It 'escapes query values' {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'model-load' -Method GET `
                     -PathParameters @{ name = 'm' } -Query @{ expected_model_path = 'C:\a b' }
             }
-            Should -Invoke Invoke-RestMethod -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-RestMethod -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Uri -eq 'http://localhost:5273/models/load/m?expected_model_path=C%3A%5Ca%20b'
             }
         }
@@ -104,14 +104,14 @@ Describe 'Invoke-FoundryApiRequest' {
 
     Context 'Catalog' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Invoke-RestMethod { [PSCustomObject]@{} }
+            Mock -ModuleName PwshLocalFoundry Invoke-RestMethod { [PSCustomObject]@{} }
         }
 
         It 'prefixes /catalogs/local for the Local catalog' {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'rank' -Method POST -Body @{} -Catalog Local
             }
-            Should -Invoke Invoke-RestMethod -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-RestMethod -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Uri -eq 'http://localhost:5273/catalogs/local/v1/rank'
             }
         }
@@ -120,7 +120,7 @@ Describe 'Invoke-FoundryApiRequest' {
             @{ Action = 'status' }
             @{ Action = 'shutdown' }
         ) {
-            { InModuleScope PwshFoundry -Parameters @{ a = $Action } {
+            { InModuleScope PwshLocalFoundry -Parameters @{ a = $Action } {
                 Invoke-FoundryApiRequest -Port 5273 -Action $a -Method GET -Catalog Local
             } } | Should -Throw -ErrorId 'FoundryCatalogNotSupported*'
         }
@@ -128,35 +128,35 @@ Describe 'Invoke-FoundryApiRequest' {
 
     Context 'Version gating' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Invoke-RestMethod { [PSCustomObject]@{} }
+            Mock -ModuleName PwshLocalFoundry Invoke-RestMethod { [PSCustomObject]@{} }
         }
 
         It 'uses the pre-0.10 route on an old CLI' {
-            Mock -ModuleName PwshFoundry Get-FoundryVersion {
+            Mock -ModuleName PwshLocalFoundry Get-FoundryVersion {
                 [PSCustomObject]@{ Source = 'CLI'; Version = '0.9.0'; Message = '0.9.0' }
             }
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'status' -Method GET
             }
-            Should -Invoke Invoke-RestMethod -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-RestMethod -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Uri -eq 'http://localhost:5273/openai/status'
             }
         }
 
         It 'rejects a 0.14 action on CLI 0.13' {
-            Mock -ModuleName PwshFoundry Get-FoundryVersion {
+            Mock -ModuleName PwshLocalFoundry Get-FoundryVersion {
                 [PSCustomObject]@{ Source = 'CLI'; Version = '0.13.0'; Message = '0.13.0' }
             }
-            { InModuleScope PwshFoundry {
+            { InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'decision' -Method POST -Body @{}
             } } | Should -Throw -ExpectedMessage '*requires Foundry Local 0.14.0*'
         }
 
         It 'allows a 0.14 action in SDK mode' {
-            Mock -ModuleName PwshFoundry Get-FoundryVersion {
+            Mock -ModuleName PwshLocalFoundry Get-FoundryVersion {
                 [PSCustomObject]@{ Source = 'SDK'; Version = $null; Message = 'SDK' }
             }
-            { InModuleScope PwshFoundry {
+            { InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'decision' -Method POST -Body @{}
             } } | Should -Not -Throw
         }
@@ -165,7 +165,7 @@ Describe 'Invoke-FoundryApiRequest' {
             @{ Action = 'tokenizer' }
             @{ Action = 'model-download' }
         ) {
-            { InModuleScope PwshFoundry -Parameters @{ a = $Action } {
+            { InModuleScope PwshLocalFoundry -Parameters @{ a = $Action } {
                 Invoke-FoundryApiRequest -Port 5273 -Action $a -Method POST
             } } | Should -Throw -ErrorId 'FoundryActionNotSupported*'
         }
@@ -173,48 +173,48 @@ Describe 'Invoke-FoundryApiRequest' {
 
     Context 'Request parameters' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Invoke-RestMethod { [PSCustomObject]@{ id = 'model-1' } }
+            Mock -ModuleName PwshLocalFoundry Invoke-RestMethod { [PSCustomObject]@{ id = 'model-1' } }
         }
 
         It 'returns the object from the REST API' {
-            $result = InModuleScope PwshFoundry {
+            $result = InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'model-list' -Method GET
             }
             $result.id | Should -Be 'model-1'
         }
 
         It 'serializes Body to compressed JSON with a JSON content type' {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'chat' -Method POST -Body @{ prompt = 'hello' }
             }
-            Should -Invoke Invoke-RestMethod -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-RestMethod -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Body -eq '{"prompt":"hello"}' -and $ContentType -eq 'application/json'
             }
         }
 
         It 'omits Body when not supplied' {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'model-list' -Method GET
             }
-            Should -Invoke Invoke-RestMethod -ModuleName PwshFoundry -ParameterFilter { $null -eq $Body }
+            Should -Invoke Invoke-RestMethod -ModuleName PwshLocalFoundry -ParameterFilter { $null -eq $Body }
         }
 
         It 'includes Headers when provided' {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'model-list' -Method GET `
                     -Headers @{ Authorization = 'Bearer tok123' }
             }
-            Should -Invoke Invoke-RestMethod -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-RestMethod -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Headers['Authorization'] -eq 'Bearer tok123'
             }
         }
 
         It 'accepts the DELETE method' {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'response-delete' -Method DELETE `
                     -PathParameters @{ id = 'resp_1' }
             }
-            Should -Invoke Invoke-RestMethod -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-RestMethod -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Method -eq 'DELETE' -and $Uri -eq 'http://localhost:5273/v1/responses/resp_1'
             }
         }
@@ -222,39 +222,39 @@ Describe 'Invoke-FoundryApiRequest' {
 
     Context 'Port auto-resolution' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Invoke-RestMethod { [PSCustomObject]@{} }
+            Mock -ModuleName PwshLocalFoundry Invoke-RestMethod { [PSCustomObject]@{} }
         }
 
         It 'uses Get-FoundryServicePort when Port is not supplied' {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Action 'model-list' -Method GET
             }
-            Should -Invoke Get-FoundryServicePort -ModuleName PwshFoundry -Times 1 -Exactly
-            Should -Invoke Invoke-RestMethod -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Get-FoundryServicePort -ModuleName PwshLocalFoundry -Times 1 -Exactly
+            Should -Invoke Invoke-RestMethod -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Uri -eq 'http://localhost:9876/v1/models'
             }
         }
 
         It 'does not call Get-FoundryServicePort when Port is supplied' {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'model-list' -Method GET
             }
-            Should -Invoke Get-FoundryServicePort -ModuleName PwshFoundry -Times 0 -Exactly
+            Should -Invoke Get-FoundryServicePort -ModuleName PwshLocalFoundry -Times 0 -Exactly
         }
     }
 
     Context 'REST API errors' {
         It 'includes the method and URI when the connection fails' {
-            Mock -ModuleName PwshFoundry Invoke-RestMethod {
+            Mock -ModuleName PwshLocalFoundry Invoke-RestMethod {
                 throw [System.Net.Http.HttpRequestException]::new('Connection refused')
             }
-            { InModuleScope PwshFoundry {
+            { InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'model-list' -Method GET
             } } | Should -Throw -ExpectedMessage '*GET http://localhost:5273/v1/models*Connection refused*'
         }
 
         It 'surfaces the message and code of the OpenAI error envelope' {
-            Mock -ModuleName PwshFoundry Invoke-RestMethod {
+            Mock -ModuleName PwshLocalFoundry Invoke-RestMethod {
                 $record = [System.Management.Automation.ErrorRecord]::new(
                     [System.Exception]::new('Response status code does not indicate success: 404'),
                     'WebCmdletWebResponseException',
@@ -265,13 +265,13 @@ Describe 'Invoke-FoundryApiRequest' {
                     '"type":"invalid_request_error","param":"id","code":"response_not_found"}}'
                 throw $record
             }
-            { InModuleScope PwshFoundry {
+            { InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'response-get' -Method GET -PathParameters @{ id = 'r1' }
             } } | Should -Throw -ExpectedMessage "*The response 'r1' does not exist.*(response_not_found)*"
         }
 
         It 'keeps a non-JSON error body as the server response' {
-            Mock -ModuleName PwshFoundry Invoke-RestMethod {
+            Mock -ModuleName PwshLocalFoundry Invoke-RestMethod {
                 $record = [System.Management.Automation.ErrorRecord]::new(
                     [System.Exception]::new('Bad Request'),
                     'WebCmdletWebResponseException',
@@ -281,14 +281,14 @@ Describe 'Invoke-FoundryApiRequest' {
                 $record.ErrorDetails = 'plain text failure'
                 throw $record
             }
-            { InModuleScope PwshFoundry {
+            { InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'chat' -Method POST -Body @{}
             } } | Should -Throw -ExpectedMessage '*Server response: plain text failure*'
         }
 
         It 'uses the FoundryApiRequestError error id' {
-            Mock -ModuleName PwshFoundry Invoke-RestMethod { throw 'boom' }
-            { InModuleScope PwshFoundry {
+            Mock -ModuleName PwshLocalFoundry Invoke-RestMethod { throw 'boom' }
+            { InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'model-list' -Method GET
             } } | Should -Throw -ErrorId 'FoundryApiRequestError*'
         }
@@ -296,19 +296,19 @@ Describe 'Invoke-FoundryApiRequest' {
 
     Context 'Parameter validation' {
         It 'rejects port <Port>' -TestCases @(@{ Port = 0 }, @{ Port = 70000 }) {
-            { InModuleScope PwshFoundry -Parameters @{ p = $Port } {
+            { InModuleScope PwshLocalFoundry -Parameters @{ p = $Port } {
                 Invoke-FoundryApiRequest -Port $p -Action 'status' -Method GET
             } } | Should -Throw
         }
 
         It 'rejects an unknown action' {
-            { InModuleScope PwshFoundry {
+            { InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'nope' -Method GET
             } } | Should -Throw
         }
 
         It 'rejects an unsupported HTTP method' {
-            { InModuleScope PwshFoundry {
+            { InModuleScope PwshLocalFoundry {
                 Invoke-FoundryApiRequest -Port 5273 -Action 'status' -Method PATCH
             } } | Should -Throw
         }

@@ -12,7 +12,7 @@ param(
     [string] $Model = 'Phi-4-mini-instruct-generic-gpu'
 )
 
-Import-Module ./src/PwshFoundry/PwshFoundry.psd1 -Force
+Import-Module ./src/PwshLocalFoundry/PwshLocalFoundry.psd1 -Force
 
 $currentTimeTool = New-FoundryTool -Name 'Get-CurrentTime' `
     -Description 'Returns the current local date and time.' `

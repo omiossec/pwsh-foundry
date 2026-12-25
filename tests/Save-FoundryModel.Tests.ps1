@@ -1,7 +1,7 @@
 #Requires -Modules @{ ModuleName='Pester'; ModuleVersion='5.0' }
 
 BeforeAll {
-    Import-Module "$PSScriptRoot/../src/PwshFoundry/PwshFoundry.psd1" -Force
+    Import-Module "$PSScriptRoot/../src/PwshLocalFoundry/PwshLocalFoundry.psd1" -Force
 
     function script:Set-DefaultMock {
         param(
@@ -12,7 +12,7 @@ BeforeAll {
             }
         )
 
-        Mock -ModuleName PwshFoundry Get-FoundryModelList {
+        Mock -ModuleName PwshLocalFoundry Get-FoundryModelList {
             [PSCustomObject]@{
                 alias = 'whisper-tiny'; id = 'openai-whisper-tiny-generic-cpu:4'; fileSizeMb = 131; cached = $true
             }
@@ -21,18 +21,18 @@ BeforeAll {
             }
         }
         $script:cliResult = $CliResult
-        Mock -ModuleName PwshFoundry Invoke-FoundryCli {
+        Mock -ModuleName PwshLocalFoundry Invoke-FoundryCli {
             $script:capturedArguments = $Arguments
             $script:cliResult
         }
         $script:loadedModels = $LoadedModels
-        Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest -ParameterFilter { $Action -eq 'models-loaded' } {
+        Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest -ParameterFilter { $Action -eq 'models-loaded' } {
             , $script:loadedModels
         }
-        Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest -ParameterFilter { $Action -eq 'model-load' } {
+        Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest -ParameterFilter { $Action -eq 'model-load' } {
             [PSCustomObject]@{ status = 'loaded' }
         }
-        Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest -ParameterFilter { $Action -eq 'model-unload' } {
+        Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest -ParameterFilter { $Action -eq 'model-unload' } {
             [PSCustomObject]@{ status = 'unloaded' }
         }
     }
@@ -47,7 +47,7 @@ Describe 'Save-FoundryModel' {
 
         It 'runs foundry model download with the given name' {
             Save-FoundryModel -ModelID 'whisper-tiny'
-            Should -Invoke Invoke-FoundryCli -ModuleName PwshFoundry -Times 1 -ParameterFilter {
+            Should -Invoke Invoke-FoundryCli -ModuleName PwshLocalFoundry -Times 1 -ParameterFilter {
                 ($Arguments -join ' ') -eq 'model download whisper-tiny' -and $Json
             }
         }
@@ -64,7 +64,7 @@ Describe 'Save-FoundryModel' {
 
         It 'does not call the service when -Load is not used' {
             Save-FoundryModel -ModelID 'whisper-tiny'
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -Times 0
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -Times 0
         }
 
         It 'accepts an alias, an id and a versioned id' -ForEach @(
@@ -75,7 +75,7 @@ Describe 'Save-FoundryModel' {
 
         It 'does nothing with -WhatIf' {
             Save-FoundryModel -ModelID 'whisper-tiny' -WhatIf
-            Should -Invoke Invoke-FoundryCli -ModuleName PwshFoundry -Times 0
+            Should -Invoke Invoke-FoundryCli -ModuleName PwshLocalFoundry -Times 0
         }
     }
 
@@ -103,7 +103,7 @@ Describe 'Save-FoundryModel' {
         It 'refreshes the catalog after the download' {
             Set-DefaultMock
             Save-FoundryModel -ModelID 'whisper-tiny'
-            Should -Invoke Get-FoundryModelList -ModuleName PwshFoundry -ParameterFilter { $ByPassCache }
+            Should -Invoke Get-FoundryModelList -ModuleName PwshLocalFoundry -ParameterFilter { $ByPassCache }
         }
     }
 
@@ -111,7 +111,7 @@ Describe 'Save-FoundryModel' {
         It 'loads the model by alias with -Load' {
             Set-DefaultMock
             $result = Save-FoundryModel -ModelID 'openai-whisper-tiny-generic-cpu:4' -Load
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -Times 1 -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -Times 1 -ParameterFilter {
                 $Action -eq 'model-load' -and $PathParameters.name -eq 'whisper-tiny'
             }
             $result.Loaded | Should -BeTrue
@@ -120,7 +120,7 @@ Describe 'Save-FoundryModel' {
         It 'passes -Port to the service' {
             Set-DefaultMock
             Save-FoundryModel -ModelID 'whisper-tiny' -Load -Port 5273
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -ParameterFilter {
                 $Action -eq 'model-load' -and $Port -eq 5273
             }
         }
@@ -130,10 +130,10 @@ Describe 'Save-FoundryModel' {
         It 'unloads it before the download and loads it again afterwards' {
             Set-DefaultMock -LoadedModels @('openai-whisper-tiny-generic-cpu:4')
             $result = Save-FoundryModel -ModelID 'whisper-tiny' -Force -Confirm:$false
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -Times 1 -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -Times 1 -ParameterFilter {
                 $Action -eq 'model-unload' -and $PathParameters.name -eq 'whisper-tiny'
             }
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -Times 1 -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -Times 1 -ParameterFilter {
                 $Action -eq 'model-load' -and $PathParameters.name -eq 'whisper-tiny'
             }
             $result.Loaded | Should -BeTrue
@@ -142,18 +142,18 @@ Describe 'Save-FoundryModel' {
         It 'does not unload when the model is not loaded' {
             Set-DefaultMock -LoadedModels @('qwen2.5-0.5b-instruct-generic-cpu:4')
             Save-FoundryModel -ModelID 'whisper-tiny' -Force -Confirm:$false
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -Times 0 -ParameterFilter {
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -Times 0 -ParameterFilter {
                 $Action -in 'model-unload', 'model-load'
             }
         }
 
         It 'still downloads when the service is not running' {
             Set-DefaultMock
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest -ParameterFilter { $Action -eq 'models-loaded' } {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest -ParameterFilter { $Action -eq 'models-loaded' } {
                 throw 'connection refused'
             }
             { Save-FoundryModel -ModelID 'whisper-tiny' -Force -Confirm:$false } | Should -Not -Throw
-            Should -Invoke Invoke-FoundryCli -ModuleName PwshFoundry -Times 1
+            Should -Invoke Invoke-FoundryCli -ModuleName PwshLocalFoundry -Times 1
         }
     }
 
@@ -165,7 +165,7 @@ Describe 'Save-FoundryModel' {
         It 'throws when the model is not in the catalog' {
             { Save-FoundryModel -ModelID 'no-such-model' } |
                 Should -Throw -ErrorId 'FoundryModelNotFound,Save-FoundryModel'
-            Should -Invoke Invoke-FoundryCli -ModuleName PwshFoundry -Times 0
+            Should -Invoke Invoke-FoundryCli -ModuleName PwshLocalFoundry -Times 0
         }
 
         It 'throws when the CLI reports a failure' {

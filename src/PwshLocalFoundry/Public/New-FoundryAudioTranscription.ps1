@@ -31,8 +31,8 @@ function New-FoundryAudioTranscription {
         the Id, Text, Model, AudioFile and Language properties.
     .PARAMETER LogFilePath
         Optional path to a log file. When specified, the request and the transcription
-        result are appended to this file via New-FoundryLogEntries. When omitted,
-        New-FoundryLogEntries logs to its default location.
+        result are appended to this file via Add-FoundryLogEntry. When omitted,
+        Add-FoundryLogEntry logs to its default location.
     .EXAMPLE
         New-FoundryAudioTranscription -ModelId 'whisper-small' -AudioFile 'C:\recordings\meeting.mp3'
     .EXAMPLE
@@ -41,6 +41,9 @@ function New-FoundryAudioTranscription {
         Requires Foundry Local 0.11.0 or later. Long recordings are subject to the 120 second
         request timeout of the module's API client.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
+        'PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Sends an inference request and returns the result; it creates no resource to confirm.')]
     [CmdletBinding()]
     [OutputType([string], [PSCustomObject])]
     param(
@@ -175,7 +178,7 @@ function New-FoundryAudioTranscription {
     if ($PSBoundParameters.ContainsKey('LogFilePath')) {
         $logParams['LogFilePath'] = $LogFilePath
     }
-    New-FoundryLogEntries @logParams
+    Add-FoundryLogEntry @logParams
 
     if ($ResponseFormat -eq 'json') {
         return [PSCustomObject]@{

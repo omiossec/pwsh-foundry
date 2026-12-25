@@ -25,6 +25,9 @@ function New-FoundryEmbedding {
         $vectors = 'first document', 'second document' | New-FoundryEmbedding -Model 'qwen3-embedding-0.6b'
         Compare-FoundryEmbedding -ReferenceEmbedding $vectors[0] -DifferenceEmbedding $vectors[1]
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
+        'PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Sends an inference request and returns the result; it creates no resource to confirm.')]
     [CmdletBinding()]
     [OutputType([object])]
     param(

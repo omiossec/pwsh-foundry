@@ -27,7 +27,7 @@ function Invoke-FoundryRank {
         'Public' (default) for Microsoft catalog models, 'Local' for models registered in the
         Local Catalog (BYOM).
     .PARAMETER Raw
-        Return the raw service response instead of the PwshFoundry.Ranking object.
+        Return the raw service response instead of the PwshLocalFoundry.Ranking object.
     .EXAMPLE
         Invoke-FoundryRank -Model 'clm-v0.1-8b' -Question 'Which language automates Windows administration?' `
             -Answer 'PowerShell', 'COBOL', 'Excel macros'
@@ -40,7 +40,7 @@ function Invoke-FoundryRank {
         until this is fixed upstream.
     #>
     [CmdletBinding()]
-    [OutputType('PwshFoundry.Ranking')]
+    [OutputType('PwshLocalFoundry.Ranking')]
     param(
         [Parameter(Mandatory)]
         [ValidateNotNullOrEmpty()]
@@ -137,7 +137,7 @@ function Invoke-FoundryRank {
         }
 
         [PSCustomObject]@{
-            PSTypeName = 'PwshFoundry.Ranking'
+            PSTypeName = 'PwshLocalFoundry.Ranking'
             Model      = $response.model
             Question   = $body['question']
             Answers    = @($allAnswers)
