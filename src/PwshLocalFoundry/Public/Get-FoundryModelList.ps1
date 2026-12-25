@@ -36,10 +36,11 @@ function Get-FoundryModelList {
     else {
         $response = Invoke-FoundryCli -Arguments @('model', 'list') -Json
 
-        $items = if ($response.models) {
-            $response.models
-        } elseif ($response -is [array]) {
+        # Test for an array first: .models on an array yields a truthy list of $null.
+        $items = if ($response -is [array]) {
             $response
+        } elseif ($response.models) {
+            $response.models
         } else {
             @()
         }

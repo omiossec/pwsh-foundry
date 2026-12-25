@@ -1,28 +1,36 @@
 #Requires -Modules @{ ModuleName='Pester'; ModuleVersion='5.0' }
 
 BeforeAll {
-    Import-Module "$PSScriptRoot/../src/PwshFoundry/PwshFoundry.psd1" -Force
+    Import-Module "$PSScriptRoot/../src/PwshLocalFoundry/PwshLocalFoundry.psd1" -Force
     $script:message = New-FoundryMessage -UserPrompt 'Hello'
 }
 
 Describe 'New-FoundryChat' {
 
-    Context 'Correct API call' {
-        BeforeAll {
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest { [PSCustomObject]@{} }
+    BeforeAll {
+        # Keep the tests away from the real Foundry CLI and service, and from the user's chat log.
+        $script:chatResponse = [PSCustomObject]@{
+            id      = 'chatcmpl-default'
+            choices = @([PSCustomObject]@{ message = [PSCustomObject]@{ role = 'assistant'; content = 'Hello!' } })
         }
+        Mock -ModuleName PwshLocalFoundry Test-FoundryModelName { $true }
+        Mock -ModuleName PwshLocalFoundry Initialize-FoundryModel { $Name }
+        Mock -ModuleName PwshLocalFoundry Add-FoundryLogEntry { }
+        Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest { $script:chatResponse }
+    }
 
-        It 'calls /v1/chat/completions with POST' {
+    Context 'Correct API call' {
+        It 'sends the chat action with POST' {
             New-FoundryChat -Message $script:message -Model 'phi-3-mini'
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
-                $Path -eq '/v1/chat/completions' -and $Method -eq 'POST'
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -Times 1 -Exactly -ParameterFilter {
+                $Action -eq 'chat' -and $Method -eq 'POST'
             }
         }
     }
 
     Context 'Return object mapping' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 [PSCustomObject]@{
                     id         = 'chatcmpl-abc123'
                     object     = 'chat.completion'
@@ -80,7 +88,7 @@ Describe 'New-FoundryChat' {
 
     Context 'CountTokenOnly switch' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 [PSCustomObject]@{
                     id         = 'chatcmpl-abc123'
                     object     = 'chat.completion'
@@ -111,17 +119,15 @@ Describe 'New-FoundryChat' {
         }
 
         It 'does not call the log function' {
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
-                $Path -eq '/v1/chat/completions' -and $Method -eq 'POST'
-            }
+            Should -Invoke Add-FoundryLogEntry -ModuleName PwshLocalFoundry -Times 0 -Exactly -Scope Context
         }
     }
 
     Context 'Body always includes required fields' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 $script:capturedBody = $Body
-                [PSCustomObject]@{}
+                $script:chatResponse
             }
             New-FoundryChat -Message $script:message -Model 'phi-3-mini'
         }
@@ -151,9 +157,9 @@ Describe 'New-FoundryChat' {
 
     Context 'User parameter' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 $script:capturedBody = $Body
-                [PSCustomObject]@{}
+                $script:chatResponse
             }
         }
 
@@ -170,9 +176,9 @@ Describe 'New-FoundryChat' {
 
     Context 'Optional sampling parameters are added when supplied' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 $script:capturedBody = $Body
-                [PSCustomObject]@{}
+                $script:chatResponse
             }
         }
 
@@ -203,15 +209,15 @@ Describe 'New-FoundryChat' {
         It 'includes frequency_penalty when supplied' {
             New-FoundryChat -Message $script:message -Model 'phi-3-mini' -FrequencyPenalty -1.0
             $script:capturedBody.ContainsKey('frequency_penalty') | Should -BeTrue
-            $script:capturedBody['frequency_penalty']             | Should -Be -1.0
+            $script:capturedBody['frequency_penalty']             | Should -Be (-1.0)
         }
     }
 
     Context 'Optional sampling parameters are omitted when not supplied' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 $script:capturedBody = $Body
-                [PSCustomObject]@{}
+                $script:chatResponse
             }
             New-FoundryChat -Message $script:message -Model 'phi-3-mini'
         }
@@ -234,6 +240,23 @@ Describe 'New-FoundryChat' {
 
         It 'omits frequency_penalty' {
             $script:capturedBody.ContainsKey('frequency_penalty') | Should -BeFalse
+        }
+    }
+
+    Context 'Model resolution' {
+        It 'throws FoundryModelNotFound for an unknown model and sends nothing' {
+            Mock -ModuleName PwshLocalFoundry Test-FoundryModelName { $false }
+            { New-FoundryChat -Message $script:message -Model 'no-such-model' } |
+                Should -Throw -ErrorId 'FoundryModelNotFound*'
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -Times 0 -Exactly
+        }
+
+        It 'sends the versioned id of the loaded model' {
+            Mock -ModuleName PwshLocalFoundry Initialize-FoundryModel { 'phi-3-mini:2' }
+            New-FoundryChat -Message $script:message -Model 'phi-3-mini'
+            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshLocalFoundry -Times 1 -Exactly -ParameterFilter {
+                $Body.model -eq 'phi-3-mini:2'
+            }
         }
     }
 
@@ -329,7 +352,7 @@ Describe 'New-FoundryChat' {
 
     Context 'Tool calling' {
         BeforeAll {
-            Mock -ModuleName PwshFoundry Test-FoundryModelName { $true }
+            Mock -ModuleName PwshLocalFoundry Test-FoundryModelName { $true }
 
             $script:finalAnswer = [PSCustomObject]@{
                 id         = 'chatcmpl-final'
@@ -384,7 +407,7 @@ Describe 'New-FoundryChat' {
         }
 
         It 'executes the tool handler and returns the synthesized answer' {
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 if ($Action -eq 'models-loaded') { return @('phi-3-mini') }
                 if ($Action -ne 'chat') { return [PSCustomObject]@{} }
                 $script:chatBodies += ,($Body | ConvertTo-Json -Depth 10)
@@ -408,7 +431,7 @@ Describe 'New-FoundryChat' {
         }
 
         It 'records tool turns in the context' {
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 if ($Action -eq 'models-loaded') { return @('phi-3-mini') }
                 if ($Action -ne 'chat') { return [PSCustomObject]@{} }
                 $script:chatBodies += ,($Body | ConvertTo-Json -Depth 10)
@@ -453,7 +476,7 @@ Describe 'New-FoundryChat' {
                     }
                 )
             }
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 if ($Action -eq 'models-loaded') { return @('phi-3-mini') }
                 if ($Action -ne 'chat') { return [PSCustomObject]@{} }
                 $script:chatBodies += ,($Body | ConvertTo-Json -Depth 10)
@@ -470,7 +493,7 @@ Describe 'New-FoundryChat' {
         }
 
         It 'stops after MaxToolRounds and omits tools on the last request' {
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 if ($Action -eq 'models-loaded') { return @('phi-3-mini') }
                 if ($Action -ne 'chat') { return [PSCustomObject]@{} }
                 $script:chatBodies += ,($Body | ConvertTo-Json -Depth 10)
@@ -487,7 +510,7 @@ Describe 'New-FoundryChat' {
         }
 
         It 'forces the named tool on the first request only' {
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 if ($Action -eq 'models-loaded') { return @('phi-3-mini') }
                 if ($Action -ne 'chat') { return [PSCustomObject]@{} }
                 $script:chatBodies += ,($Body | ConvertTo-Json -Depth 10)
@@ -504,7 +527,7 @@ Describe 'New-FoundryChat' {
         }
 
         It 'passes auto tool_choice as a plain string' {
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 if ($Action -eq 'models-loaded') { return @('phi-3-mini') }
                 if ($Action -ne 'chat') { return [PSCustomObject]@{} }
                 $script:chatBodies += ,($Body | ConvertTo-Json -Depth 10)
@@ -518,7 +541,7 @@ Describe 'New-FoundryChat' {
         }
 
         It 'throws when ToolChoice matches no tool' {
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 if ($Action -eq 'models-loaded') { return @('phi-3-mini') }
                 return [PSCustomObject]@{}
             }
@@ -530,7 +553,7 @@ Describe 'New-FoundryChat' {
         }
 
         It 'does not add tools to the body when Tools is not supplied' {
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryApiRequest {
                 if ($Action -eq 'models-loaded') { return @('phi-3-mini') }
                 if ($Action -ne 'chat') { return [PSCustomObject]@{} }
                 $script:chatBodies += ,($Body | ConvertTo-Json -Depth 10)
@@ -545,11 +568,11 @@ Describe 'New-FoundryChat' {
 
     Context 'Mandatory parameters' {
         It 'throws when Message is not provided' {
-            { New-FoundryChat -Model 'phi-3-mini' } | Should -Throw
+            Get-Command New-FoundryChat | Should -HaveParameter Message -Mandatory
         }
 
         It 'throws when Model is not provided' {
-            { New-FoundryChat -Message $script:message } | Should -Throw
+            Get-Command New-FoundryChat | Should -HaveParameter Model -Mandatory
         }
     }
 }

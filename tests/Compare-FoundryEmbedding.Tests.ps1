@@ -1,7 +1,7 @@
 #Requires -Modules @{ ModuleName='Pester'; ModuleVersion='5.0' }
 
 BeforeAll {
-    Import-Module "$PSScriptRoot/../src/PwshFoundry/PwshFoundry.psd1" -Force
+    Import-Module "$PSScriptRoot/../src/PwshLocalFoundry/PwshLocalFoundry.psd1" -Force
 }
 
 Describe 'Compare-FoundryEmbedding' {

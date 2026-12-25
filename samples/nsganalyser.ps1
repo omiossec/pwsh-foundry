@@ -19,7 +19,7 @@ $rules = $nsg.SecurityRules | ForEach-Object {
 $userMessage = "Analyze the following NSG rules and identify potential security risks: `n" + ($rules | ConvertTo-Json -Depth 5)
 
 
-Import-Module ./src/PwshFoundry/PwshFoundry.psd1 -Force
+Import-Module ./src/PwshLocalFoundry/PwshLocalFoundry.psd1 -Force
 
 $msg    = New-FoundryMessage -UserPrompt $userMessage -SystemPrompt $systemPrompt
 $result = New-FoundryChat -Message $msg -Model 'phi-3-mini-128k-instruct-qnn-npu:3'

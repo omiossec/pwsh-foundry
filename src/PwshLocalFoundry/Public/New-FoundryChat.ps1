@@ -18,8 +18,8 @@ function New-FoundryChat {
         growing the conversation history sent to the model.
     .PARAMETER LogFilePath
         Optional path to a log file. When specified, the system prompt, user prompt, and
-        assistant response are appended to this file via New-FoundryLogEntries. When
-        omitted, New-FoundryLogEntries logs to its default location.
+        assistant response are appended to this file via Add-FoundryLogEntry. When
+        omitted, Add-FoundryLogEntry logs to its default location.
     .PARAMETER Tools
         One or more FoundryTool objects (created with New-FoundryTool) the model is allowed
         to call. When the model responds with tool calls, each tool's handler is invoked
@@ -49,6 +49,9 @@ function New-FoundryChat {
         $ctx    = New-FoundryChatContext -UserPrompt 'What time is it right now?'
         $result = New-FoundryChat -Context $ctx -Model 'phi-3-mini' -Tools $tool
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
+        'PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Sends an inference request and returns the result; it creates no resource to confirm.')]
     [CmdletBinding()]
     [OutputType([object])]
     param(
@@ -140,6 +143,7 @@ function New-FoundryChat {
     $body = @{
         model    = $resolvedModel ?? $Model
         messages = $messages
+        user     = $User
     }
 
     if ($PSBoundParameters.ContainsKey('Temperature')) {
@@ -287,7 +291,7 @@ function New-FoundryChat {
         if ($PSBoundParameters.ContainsKey('LogFilePath')) {
             $logParams['LogFilePath'] = $LogFilePath
         }
-        New-FoundryLogEntries @logParams
+        Add-FoundryLogEntry @logParams
     }
 
     return [PSCustomObject]@{

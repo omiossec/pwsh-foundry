@@ -61,6 +61,21 @@ class FoundryTool {
         }
     }
 
+    # Flat tool shape of the Responses API (/v1/responses). The nested chat shape returned by
+    # ToRequestObject() is silently ignored by that endpoint.
+    [hashtable] ToResponsesRequestObject() {
+        return @{
+            type        = 'function'
+            name        = $this.Name
+            description = $this.Description
+            parameters  = @{
+                type       = 'object'
+                properties = $this.Parameters
+                required   = $this.Required
+            }
+        }
+    }
+
     # Runs the handler with the model-provided arguments. Never throws: errors are
     # returned as a string so the chat loop can hand them back to the model.
     [string] Invoke([hashtable]$arguments) {

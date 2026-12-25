@@ -16,12 +16,11 @@ function Get-FoundryModelCache {
 
     $response = Invoke-FoundryApiRequest -Action 'models-loaded' -Method GET
 
-    Write-Verbose $response.getType() 
-    Write-Verbose ($response | ConvertTo-Json -Depth 10)
-
-    if (-not $response ) {
+    if (-not $response) {
         return @()
     }
+
+    Write-Verbose "Loaded models: $($response -join ', ')"
 
     return @($response)
 }

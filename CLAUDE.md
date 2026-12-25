@@ -2,19 +2,19 @@
 
 ## Project purpose
 
-PowerShell module (`PwshFoundry`) that wraps the **Azure AI Foundry local CLI** and the **Azure AI Foundry local SDK for .NET** so that PowerShell users and automation scripts can interact with local Foundry workloads without dropping into raw `dotnet` or `afoundry` commands.
+PowerShell module (`PwshLocalFoundry`) that wraps the **Azure AI Foundry local CLI** and the **Azure AI Foundry local SDK for .NET** so that PowerShell users and automation scripts can interact with local Foundry workloads without dropping into raw `dotnet` or `afoundry` commands.
 
 ## Repository layout
 
 ```
 pwsh-foundry/
-├── src/PwshFoundry/
-│   ├── PwshFoundry.psd1      # Module manifest (version, exports, metadata)
-│   ├── PwshFoundry.psm1      # Dot-sources Public/ and Private/; manages module state
+├── src/PwshLocalFoundry/
+│   ├── PwshLocalFoundry.psd1 # Module manifest (version, exports, metadata)
+│   ├── PwshLocalFoundry.psm1 # Dot-sources Public/ and Private/; manages module state
 │   ├── Public/               # One file per exported function (Verb-Noun.ps1)
 │   ├── Private/              # Internal helpers, not exported
 │   └── Classes/              # PowerShell classes / enums used across the module
-├── tests/                    # Pester v5 tests mirroring src/PwshFoundry/
+├── tests/                    # Pester v5 tests mirroring src/PwshLocalFoundry/
 ├── build/
 │   └── build.ps1             # Build, test, and package script
 ├── .claude/                  # Claude Code configuration (skills, agents)
@@ -60,7 +60,7 @@ Invoke-Pester ./tests/ -Output Detailed
 ./build/build.ps1
 
 # Import module locally for manual testing
-Import-Module ./src/PwshFoundry/PwshFoundry.psd1 -Force
+Import-Module ./src/PwshLocalFoundry/PwshLocalFoundry.psd1 -Force
 ```
 
 Requirements: **PowerShell 7.4+**, **Pester 5.x**, **PSScriptAnalyzer** (for build lint step).

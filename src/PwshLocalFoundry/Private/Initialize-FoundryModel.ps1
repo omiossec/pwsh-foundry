@@ -63,7 +63,9 @@ function Initialize-FoundryModel {
     $loadedModels = @(Invoke-FoundryApiRequest -Action 'models-loaded' -Method GET | ForEach-Object { "$_" })
     $loadedMatch = $preferred | Where-Object { $_.id -in $loadedModels } | Select-Object -First 1
     if (-not $loadedMatch) {
-        $loadedMatch = $catalogMatches | Where-Object { $_.id -in $loadedModels } | Select-Object -First 1
+        # $catalogMatches only holds the requested variant when an id was given: look at every variant.
+        $loadedMatch = Resolve-FoundryModel -Name $alias | Where-Object { $_.id -in $loadedModels } |
+            Select-Object -First 1
         if ($loadedMatch -and $requested) {
             Write-Warning ("Foundry loaded '$($loadedMatch.id)' for alias '$alias' instead of the requested " +
                 "'$Name'. Load the variant you want with Save-FoundryModel or 'foundry model load'.")

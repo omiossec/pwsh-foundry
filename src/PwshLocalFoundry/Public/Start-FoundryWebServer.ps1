@@ -28,7 +28,7 @@ function Start-FoundryWebServer {
         # $srv.Endpoint -> "http://127.0.0.1:52495/v1"
         Invoke-FoundryApiRequest -FoundryHost 'http://127.0.0.1' -Port 52495 -Action 'model-list' -Method GET
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess)]
     [OutputType([PSCustomObject])]
     param(
         [Parameter(Mandatory)]
@@ -71,6 +71,9 @@ function Start-FoundryWebServer {
         )
         return
     }
+
+    $target = "Foundry web server for model '$ModelAlias' on port $Port"
+    if (-not $PSCmdlet.ShouldProcess($target, 'Build and start')) { return }
 
     $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) "FoundryWebServer_$(New-Guid)"
     $null = New-Item -ItemType Directory -Path $tempDir -ErrorAction Stop
@@ -266,7 +269,12 @@ Console.Error.WriteLine("[foundry-web] Done.");
     finally {
         if (-not $started) {
             if ($null -ne $proc -and -not $proc.HasExited) {
-                try { $proc.Kill($true) } catch { }
+                try {
+                    $proc.Kill($true)
+                }
+                catch {
+                    Write-Warning "Could not stop the Foundry web server process: $($_.Exception.Message)"
+                }
             }
             if (Test-Path $tempDir) {
                 Remove-Item -Recurse -Force $tempDir -ErrorAction SilentlyContinue

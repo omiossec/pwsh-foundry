@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Analyze, test and build
+    # Windows: some tests start cmd.exe.
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          $common = @{ Repository = 'PSGallery'; TrustRepository = $true; Scope = 'CurrentUser'; Quiet = $true }
+          Install-PSResource -Name Pester -Version '[5.5.0,6.0.0)' @common
+          Install-PSResource -Name PSScriptAnalyzer -Version '[1.25.0,2.0.0)' @common
+
+      - name: Analyze, test, build, verify and package
+        run: ./build/build.ps1 -Task All
+
+      - name: Upload module artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PwshLocalFoundry-ci
+          path: |
+            build/output/*.zip
+            build/output/*.nupkg
+          if-no-files-found: error
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: build/output/TestResults.xml
+          if-no-files-found: ignore

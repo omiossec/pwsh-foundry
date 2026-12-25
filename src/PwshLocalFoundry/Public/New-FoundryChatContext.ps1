@@ -8,6 +8,9 @@ function New-FoundryChatContext {
         with further turns, then pass GetMessages() as the message history for subsequent
         New-FoundryChat calls.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
+        'PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Builds an object in memory; no system state changes.')]
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]

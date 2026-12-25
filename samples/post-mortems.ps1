@@ -6,7 +6,7 @@ $systemPrompt = "You are an SRE and incident commander writing blameless post-mo
 
 $userMessage = "Write a post-mortem from the following raw incident notes: $($slackData)"
 
-Import-Module ./src/PwshFoundry/PwshFoundry.psd1 -Force
+Import-Module ./src/PwshLocalFoundry/PwshLocalFoundry.psd1 -Force
 
 $msg    = New-FoundryMessage -UserPrompt $userMessage -SystemPrompt $systemPrompt
 $result = New-FoundryChat -Message $msg -Model 'phi-3-mini-128k-instruct-qnn-npu:3'

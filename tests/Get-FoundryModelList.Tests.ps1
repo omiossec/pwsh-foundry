@@ -1,175 +1,117 @@
 #Requires -Modules @{ ModuleName='Pester'; ModuleVersion='5.0' }
 
 BeforeAll {
-    Import-Module "$PSScriptRoot/../src/PwshFoundry/PwshFoundry.psd1" -Force
-
-    $script:mockModels = @(
-        [PSCustomObject]@{
-            name          = 'phi-3-mini'
-            displayName   = 'Phi-3 Mini'
-            providerType  = 'GenAI'
-            version       = '3.0'
-            promptTemplate = 'phi3'
-            publisher     = 'Microsoft'
-            task          = 'chat-completion'
-            runtime       = [PSCustomObject]@{ deviceType = 'CPU' }
-            maxOutputTokens = 4096
-            extraProp     = 'should-be-excluded'
-        }
-        [PSCustomObject]@{
-            name          = 'llama-3'
-            displayName   = 'Llama 3'
-            providerType  = 'GenAI'
-            version       = '3.0'
-            promptTemplate = 'llama3'
-            publisher     = 'Meta'
-            task          = 'chat-completion'
-            runtime       = [PSCustomObject]@{ deviceType = 'GPU' }
-            maxOutputTokens = 8192
-            extraProp     = 'should-be-excluded'
-        }
-    )
+    Import-Module "$PSScriptRoot/../src/PwshLocalFoundry/PwshLocalFoundry.psd1" -Force
 }
 
 Describe 'Get-FoundryModelList' {
 
-    Context 'API returns a direct array' {
-        BeforeAll {
-            Mock -ModuleName PwshFoundry Get-FoundryServicePort { 5273 }
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest { $script:mockModels }
+    BeforeAll {
+        # Shape of 'foundry model list --output json' (Foundry Local 0.14.0).
+        $script:mockModels = @(
+            [PSCustomObject]@{
+                alias = 'phi-3-mini'; id = 'phi-3-mini-generic-cpu:3'; displayName = 'phi-3-mini-generic-cpu'
+                source = 'Public'; type = 'Chat'; device = 'Cpu'; executionProvider = 'CPUExecutionProvider'
+                fileSizeMb = 2590; cached = $true; license = 'MIT'; supportsToolCalling = $false
+            }
+            [PSCustomObject]@{
+                alias = 'qwen3-0.6b'; id = 'qwen3-0.6b-generic-gpu:1'; displayName = 'qwen3-0.6b-generic-gpu'
+                source = 'Public'; type = 'Chat'; device = 'Gpu'; executionProvider = 'WebGPUExecutionProvider'
+                fileSizeMb = 520; cached = $false; license = 'apache-2.0'; supportsToolCalling = $true
+            }
+        )
+        Mock -ModuleName PwshLocalFoundry Get-FoundryVersion {
+            [PSCustomObject]@{ Source = 'CLI'; Version = '0.14.0'; Message = '0.14.0' }
         }
+        Mock -ModuleName PwshLocalFoundry Get-FoundryModelListFromSdk { throw 'The SDK must not be used.' }
+        Mock -ModuleName PwshLocalFoundry Invoke-FoundryCli { [PSCustomObject]@{ models = $script:mockModels } }
+    }
 
-        It 'returns an array' {
-            $result = Get-FoundryModelList
-            @($result).Count | Should -BeGreaterThan 0
-        }
+    BeforeEach {
+        InModuleScope PwshLocalFoundry { $script:FoundryModelCache = $null; $script:FoundryModelCacheTime = $null }
+    }
 
+    Context 'CLI returns models' {
         It 'returns one entry per model' {
-            $result = Get-FoundryModelList
-            @($result).Count | Should -Be 2
+            @(Get-FoundryModelList).Count | Should -Be 2
         }
 
-        It 'maps name correctly' {
-            $result = Get-FoundryModelList
-            $result[0].name | Should -Be 'phi-3-mini'
+        It 'maps <Property>' -TestCases @(
+            @{ Property = 'alias'; Expected = 'phi-3-mini' }
+            @{ Property = 'id'; Expected = 'phi-3-mini-generic-cpu:3' }
+            @{ Property = 'displayName'; Expected = 'phi-3-mini-generic-cpu' }
+            @{ Property = 'type'; Expected = 'Chat' }
+            @{ Property = 'device'; Expected = 'Cpu' }
+            @{ Property = 'fileSizeMb'; Expected = 2590 }
+            @{ Property = 'license'; Expected = 'MIT' }
+        ) {
+            (Get-FoundryModelList)[0].$Property | Should -Be $Expected
         }
 
-        It 'maps displayName correctly' {
+        It 'maps cached and supportsToolCalling for each model' {
             $result = Get-FoundryModelList
-            $result[0].displayName | Should -Be 'Phi-3 Mini'
-        }
-
-        It 'maps providerType correctly' {
-            $result = Get-FoundryModelList
-            $result[0].providerType | Should -Be 'GenAI'
-        }
-
-        It 'maps version correctly' {
-            $result = Get-FoundryModelList
-            $result[0].version | Should -Be '3.0'
-        }
-
-        It 'maps promptTemplate correctly' {
-            $result = Get-FoundryModelList
-            $result[0].promptTemplate | Should -Be 'phi3'
-        }
-
-        It 'maps publisher correctly' {
-            $result = Get-FoundryModelList
-            $result[0].publisher | Should -Be 'Microsoft'
-        }
-
-        It 'maps task correctly' {
-            $result = Get-FoundryModelList
-            $result[0].task | Should -Be 'chat-completion'
-        }
-
-        It 'flattens runtime.deviceType to deviceType' {
-            $result = Get-FoundryModelList
-            $result[0].deviceType | Should -Be 'CPU'
-            $result[1].deviceType | Should -Be 'GPU'
-        }
-
-        It 'maps maxOutputTokens correctly' {
-            $result = Get-FoundryModelList
-            $result[0].maxOutputTokens | Should -Be 4096
+            $result.cached              | Should -Be @($true, $false)
+            $result.supportsToolCalling | Should -Be @($false, $true)
         }
 
         It 'excludes properties not in the selection' {
-            $result = Get-FoundryModelList
-            $result[0].PSObject.Properties.Name | Should -Not -Contain 'extraProp'
-            $result[0].PSObject.Properties.Name | Should -Not -Contain 'runtime'
+            $names = (Get-FoundryModelList)[0].PSObject.Properties.Name
+            $names | Should -Not -Contain 'source'
+            $names | Should -Not -Contain 'executionProvider'
+        }
+
+        It 'accepts a direct array' {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryCli { $script:mockModels }
+            @(Get-FoundryModelList).Count | Should -Be 2
+        }
+
+        It 'runs "foundry model list" with JSON output' {
+            $null = Get-FoundryModelList
+            Should -Invoke Invoke-FoundryCli -ModuleName PwshLocalFoundry -Times 1 -Exactly -ParameterFilter {
+                "$Arguments" -eq 'model list' -and $Json
+            }
         }
     }
 
-    Context 'API returns a wrapped response with data property' {
-        BeforeAll {
-            Mock -ModuleName PwshFoundry Get-FoundryServicePort { 5273 }
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest {
-                [PSCustomObject]@{ data = $script:mockModels }
-            }
+    Context 'Cache' {
+        It 'reuses the first result' {
+            $null = Get-FoundryModelList
+            $null = Get-FoundryModelList
+            Should -Invoke Invoke-FoundryCli -ModuleName PwshLocalFoundry -Times 1 -Exactly
         }
 
-        It 'unwraps the data property and returns models' {
-            $result = Get-FoundryModelList
-            @($result).Count | Should -Be 2
-        }
-    }
-
-    Context 'Correct API call' {
-        BeforeAll {
-            Mock -ModuleName PwshFoundry Get-FoundryServicePort { 5273 }
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest { $script:mockModels }
-        }
-
-        It 'calls /foundry/list with GET' {
-            Get-FoundryModelList
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
-                $Path -eq '/foundry/list' -and $Method -eq 'GET'
-            }
-        }
-
-        It 'passes the port returned by Get-FoundryServicePort' {
-            Get-FoundryModelList
-            Should -Invoke Invoke-FoundryApiRequest -ModuleName PwshFoundry -ParameterFilter {
-                $Port -eq 5273
-            }
+        It 'asks again with -ByPassCache' {
+            $null = Get-FoundryModelList
+            $null = Get-FoundryModelList -ByPassCache
+            Should -Invoke Invoke-FoundryCli -ModuleName PwshLocalFoundry -Times 2 -Exactly
         }
     }
 
     Context 'No models available' {
-        BeforeAll {
-            Mock -ModuleName PwshFoundry Get-FoundryServicePort { 5273 }
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest { @() }
+        It 'returns nothing for an empty list' {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryCli { [PSCustomObject]@{ models = @() } }
+            @(Get-FoundryModelList).Count | Should -Be 0
         }
 
-        It 'returns an empty array' {
-            $result = Get-FoundryModelList
-            @($result).Count | Should -Be 0
-        }
-    }
-
-    Context 'API returns null' {
-        BeforeAll {
-            Mock -ModuleName PwshFoundry Get-FoundryServicePort { 5273 }
-            Mock -ModuleName PwshFoundry Invoke-FoundryApiRequest { $null }
-        }
-
-        It 'returns an empty array' {
-            $result = Get-FoundryModelList
-            @($result).Count | Should -Be 0
+        It 'returns nothing for a null response' {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryCli { $null }
+            @(Get-FoundryModelList).Count | Should -Be 0
         }
     }
 
-    Context 'Service is not running' {
-        BeforeAll {
-            Mock -ModuleName PwshFoundry Get-FoundryServicePort {
-                throw [System.Exception]::new('Foundry service failed to start.')
-            }
+    Context 'CLI fails' {
+        It 'propagates the error' {
+            Mock -ModuleName PwshLocalFoundry Invoke-FoundryCli { throw 'Foundry CLI exited 1' }
+            { Get-FoundryModelList } | Should -Throw -ExpectedMessage '*exited 1*'
         }
+    }
 
-        It 'propagates the error from Get-FoundryServicePort' {
-            { Get-FoundryModelList } | Should -Throw -ExpectedMessage '*failed to start*'
+    Context 'SDK mode' {
+        It 'uses the SDK and not the CLI' {
+            Mock -ModuleName PwshLocalFoundry Get-FoundryVersion { [PSCustomObject]@{ Source = 'SDK'; Version = $null } }
+            Mock -ModuleName PwshLocalFoundry Get-FoundryModelListFromSdk { $script:mockModels }
+            @(Get-FoundryModelList).Count | Should -Be 2
+            Should -Invoke Invoke-FoundryCli -ModuleName PwshLocalFoundry -Times 0 -Exactly
         }
     }
 }

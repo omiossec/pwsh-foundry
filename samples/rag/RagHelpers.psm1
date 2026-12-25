@@ -2,10 +2,10 @@
 
 <#
     Helper functions for the RAG sample. These are intentionally kept in the sample
-    rather than in the PwshFoundry module: they are the teaching material, and the
+    rather than in the PwshLocalFoundry module: they are the teaching material, and the
     point is to be able to read exactly what chunking and retrieval do.
 
-    Requires PwshFoundry to be imported first (Compare-FoundryEmbedding is used by
+    Requires PwshLocalFoundry to be imported first (Compare-FoundryEmbedding is used by
     Get-RelevantChunk).
 #>
 

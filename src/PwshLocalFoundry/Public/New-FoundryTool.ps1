@@ -33,6 +33,9 @@ function New-FoundryTool {
             -Required 'VnetName', 'ResourceGroup' `
             -Handler { param($VnetName, $ResourceGroup) Get-VnetPeeringStatus @PSBoundParameters }
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
+        'PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Builds an object in memory; no system state changes.')]
     [CmdletBinding()]
     [OutputType('FoundryTool')]
     param(

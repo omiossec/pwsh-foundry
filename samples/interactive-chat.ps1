@@ -12,7 +12,7 @@ param(
     [string] $SystemPrompt = 'You are a helpful assistant'
 )
 
-Import-Module ./src/PwshFoundry/PwshFoundry.psd1 -Force
+Import-Module ./src/PwshLocalFoundry/PwshLocalFoundry.psd1 -Force
 
 $context = $null
 

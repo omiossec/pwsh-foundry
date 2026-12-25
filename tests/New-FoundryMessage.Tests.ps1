@@ -1,7 +1,7 @@
 #Requires -Modules @{ ModuleName='Pester'; ModuleVersion='5.0' }
 
 BeforeAll {
-    Import-Module "$PSScriptRoot/../src/PwshFoundry/PwshFoundry.psd1" -Force
+    Import-Module "$PSScriptRoot/../src/PwshLocalFoundry/PwshLocalFoundry.psd1" -Force
 }
 
 Describe 'New-FoundryMessage' {
@@ -19,7 +19,7 @@ Describe 'New-FoundryMessage' {
         }
 
         It 'uses the default system prompt' {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 $messages = (New-FoundryMessage -UserPrompt 'Hello').GetMessages()
                 $messages[0].role    | Should -Be 'system'
                 $messages[0].content | Should -Be ([FoundryMessage]::DefaultSystemPrompt)
@@ -41,14 +41,14 @@ Describe 'New-FoundryMessage' {
         }
 
         It 'falls back to the default system prompt when SystemPrompt is empty' {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 $messages = (New-FoundryMessage -UserPrompt 'Hello' -SystemPrompt '').GetMessages()
                 $messages[0].content | Should -Be ([FoundryMessage]::DefaultSystemPrompt)
             }
         }
 
         It 'falls back to the default system prompt when SystemPrompt is whitespace' {
-            InModuleScope PwshFoundry {
+            InModuleScope PwshLocalFoundry {
                 $messages = (New-FoundryMessage -UserPrompt 'Hello' -SystemPrompt '   ').GetMessages()
                 $messages[0].content | Should -Be ([FoundryMessage]::DefaultSystemPrompt)
             }
@@ -65,7 +65,7 @@ Describe 'New-FoundryMessage' {
         }
 
         It 'throws when UserPrompt is not provided' {
-            { New-FoundryMessage } | Should -Throw
+            Get-Command New-FoundryMessage | Should -HaveParameter UserPrompt -Mandatory
         }
     }
 

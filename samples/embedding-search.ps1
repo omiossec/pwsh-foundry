@@ -14,7 +14,7 @@ param(
     [int] $TopN = 3
 )
 
-Import-Module ./src/PwshFoundry/PwshFoundry.psd1 -Force
+Import-Module ./src/PwshLocalFoundry/PwshLocalFoundry.psd1 -Force
 
 $corpus = @(
     'Get-Process retrieves the processes running on the local computer.'
