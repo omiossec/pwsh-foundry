@@ -134,7 +134,9 @@ function Invoke-Clean {
 
 function Invoke-Analyze {
     Write-Host '--- PSScriptAnalyzer ---' -ForegroundColor Cyan
-    Assert-ModuleAvailable -Name PSScriptAnalyzer -MinimumVersion 1.0
+    # Older versions report false positives (1.21: parameters only used in a Where-Object block).
+    Assert-ModuleAvailable -Name PSScriptAnalyzer -MinimumVersion 1.25.0
+    Import-Module PSScriptAnalyzer -MinimumVersion 1.25.0
     $results = Invoke-ScriptAnalyzer -Path $srcRoot -Recurse -Severity Warning, Error
     if ($results) {
         $results | Format-Table RuleName, Severity, ScriptName, Line, Message -AutoSize | Out-String -Width 200 |
